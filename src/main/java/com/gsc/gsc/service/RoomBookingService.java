@@ -7,7 +7,6 @@ import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.Sala;
 import com.gsc.gsc.model.Usuario;
 import com.gsc.gsc.model.enums.CargoUsuario;
-import com.gsc.gsc.model.enums.EstadoReservaSala;
 import com.gsc.gsc.repository.ReservaSalaRepository;
 import com.gsc.gsc.repository.SalaRepository;
 
