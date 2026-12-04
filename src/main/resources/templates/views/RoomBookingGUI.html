@@ -4,86 +4,125 @@
 <head th:replace="~{fragments/head :: head('Reserva de Salas - GSC')}"></head>
 
 <style>
+    :root {
+        --bg-canvas: #f3f5f0;
+        --bg-surface: #ffffff;
+        --bg-muted: #eef1eb;
+        --bg-readonly: #e6e9e3;
+        --text-primary: #242922;
+        --text-secondary: #5a6257;
+        --text-muted: #7c8579;
+        --brand-olive: #5d7323;
+        --brand-olive-hover: #4b5e1b;
+        --brand-olive-soft: #eef3e3;
+        --border-subtle: #e2e6de;
+        --border-input: #cfd5ca;
+        --success-bg: #dcfce7;
+        --success-text: #15803d;
+        --success-border: #bbf7d0;
+        --danger-bg: #ffedd5;
+        --danger-text: #c2410c;
+        --danger-border: #fed7aa;
+        --radius-card: 14px;
+        --radius-input: 8px;
+        --shadow-card: 0 6px 20px rgba(36, 41, 34, 0.06);
+        --shadow-modal: 0 14px 34px rgba(36, 41, 34, 0.16);
+    }
+
     body {
         margin: 0;
         padding: 0;
-        font-family: Arial, sans-serif;
-        background-color: #f4f6f9;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
     }
 
     .form-wrapper {
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 30px 15px;
+        padding: 32px 16px 44px;
     }
 
     .top-actions-bar {
         width: 100%;
-        max-width: 536px;
+        max-width: 520px;
         display: flex;
         justify-content: flex-end;
         margin-bottom: 14px;
     }
 
     .booking-card {
-        background: #ffffff;
-        padding: 28px;
-        border-radius: 6px;
+        background: var(--bg-surface);
+        padding: 28px 30px;
+        border-radius: var(--radius-card);
         width: 100%;
-        max-width: 480px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        border-top: 4px solid #681827;
+        max-width: 520px;
+        box-sizing: border-box;
+        box-shadow: var(--shadow-card);
+        border: 1px solid var(--border-subtle);
     }
 
     .booking-card h2 {
         margin-top: 0;
         margin-bottom: 20px;
-        color: #333;
-        font-size: 20px;
-        border-bottom: 1px solid #dee2e6;
-        padding-bottom: 10px;
+        color: var(--brand-olive);
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 12px;
     }
 
     .form-group {
-        margin-bottom: 14px;
+        margin-bottom: 15px;
     }
 
     .form-group label {
         display: block;
         font-size: 13px;
-        font-weight: bold;
-        margin-bottom: 5px;
-        color: #444;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: var(--text-primary);
     }
 
     .form-group input,
     .form-group textarea {
         width: 100%;
-        padding: 8px 10px;
+        padding: 9px 12px;
         box-sizing: border-box;
-        border: 1px solid #ccc;
-        border-radius: 4px;
+        border: 1px solid var(--border-input);
+        border-radius: var(--radius-input);
         font-size: 14px;
         font-family: inherit;
+        color: var(--text-primary);
+        background-color: var(--bg-surface);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .form-group input::placeholder,
+    .form-group textarea::placeholder {
+        color: var(--text-muted);
     }
 
     .form-group input:focus,
     .form-group textarea:focus {
         outline: none;
-        border-color: #681827;
+        border-color: var(--brand-olive);
+        box-shadow: 0 0 0 3px rgba(93, 115, 35, 0.14);
     }
 
     .form-group input[readonly] {
-        background-color: #e9ecef;
-        color: #495057;
+        background-color: var(--bg-readonly);
+        color: var(--text-secondary);
+        border-color: var(--border-subtle);
         cursor: not-allowed;
-        font-weight: bold;
+        font-weight: 600;
     }
 
     .form-row {
         display: flex;
-        gap: 12px;
+        gap: 14px;
     }
 
     .form-row .form-group {
@@ -103,89 +142,99 @@
 
     .btn-preview {
         flex: 1;
-        background-color: #ffffff;
-        color: #681827;
-        border: 1px solid #681827;
-        padding: 10px 12px;
+        background-color: var(--bg-muted);
+        color: var(--text-primary);
+        border: 1px solid var(--border-input);
+        padding: 10px 14px;
         font-size: 14px;
-        font-weight: bold;
-        border-radius: 4px;
+        font-weight: 600;
+        border-radius: var(--radius-input);
         cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .btn-preview:hover {
-        background-color: #f9f2f4;
+        background-color: var(--brand-olive-soft);
+        border-color: var(--brand-olive);
+        color: var(--brand-olive);
     }
 
     .alert-success {
-        background-color: #e6f4ea;
-        color: #137333;
-        padding: 10px 12px;
-        border-radius: 4px;
+        background-color: var(--success-bg);
+        color: var(--success-text);
+        padding: 10px 14px;
+        border-radius: var(--radius-input);
         font-size: 13px;
-        margin-bottom: 15px;
-        border: 1px solid #ceead6;
+        font-weight: 600;
+        margin-bottom: 16px;
+        border: 1px solid var(--success-border);
     }
 
     .alert-error {
-        background-color: #fce8e6;
-        color: #d93025;
-        padding: 10px 12px;
-        border-radius: 4px;
+        background-color: var(--danger-bg);
+        color: var(--danger-text);
+        padding: 10px 14px;
+        border-radius: var(--radius-input);
         font-size: 13px;
-        margin-bottom: 15px;
-        border: 1px solid #fad2cf;
+        font-weight: 600;
+        margin-bottom: 16px;
+        border: 1px solid var(--danger-border);
     }
 
     .btn-submit {
         width: 100%;
-        background-color: #681827;
+        background-color: var(--brand-olive);
         color: #ffffff;
         border: none;
-        padding: 10px 16px;
-        font-size: 15px;
-        font-weight: bold;
-        border-radius: 4px;
+        padding: 11px 16px;
+        font-size: 14px;
+        font-weight: 700;
+        border-radius: var(--radius-input);
         cursor: pointer;
         margin-top: 8px;
+        transition: background-color 0.15s ease;
     }
 
     .btn-submit:hover {
-        background-color: #50121e;
+        background-color: var(--brand-olive-hover);
     }
 
     .btn-delete {
         width: 100%;
-        background-color: #ffffff;
-        color: #c5221f;
-        border: 1px solid #c5221f;
+        background-color: var(--danger-bg);
+        color: var(--danger-text);
+        border: 1px solid var(--danger-border);
         padding: 10px 16px;
         font-size: 14px;
-        font-weight: bold;
-        border-radius: 4px;
+        font-weight: 700;
+        border-radius: var(--radius-input);
         cursor: pointer;
         margin-top: 10px;
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .btn-delete:hover {
-        background-color: #c5221f;
+        background-color: var(--danger-text);
+        border-color: var(--danger-text);
         color: #ffffff;
     }
 
     .btn-open-manage {
-        background-color: #ffffff;
-        color: #681827;
-        border: 1px solid #681827;
+        background-color: var(--bg-surface);
+        color: var(--brand-olive);
+        border: 1px solid var(--border-input);
         padding: 9px 16px;
-        font-size: 14px;
-        font-weight: bold;
-        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: var(--radius-input);
         cursor: pointer;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 2px 8px rgba(36, 41, 34, 0.05);
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .btn-open-manage:hover {
-        background-color: #681827;
+        background-color: var(--brand-olive);
+        border-color: var(--brand-olive);
         color: #ffffff;
     }
 
@@ -194,11 +243,11 @@
         display: none;
         position: fixed;
         inset: 0;
-        background-color: rgba(0, 0, 0, 0.5);
+        background-color: rgba(36, 41, 34, 0.45);
         z-index: 1000;
         justify-content: center;
         align-items: flex-start;
-        padding: 40px 15px;
+        padding: 40px 16px;
         overflow-y: auto;
     }
 
@@ -207,13 +256,14 @@
     }
 
     .modal-card {
-        background: #ffffff;
-        padding: 28px;
-        border-radius: 6px;
+        background: var(--bg-surface);
+        padding: 28px 30px;
+        border-radius: var(--radius-card);
         width: 100%;
-        max-width: 480px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-        border-top: 4px solid #681827;
+        max-width: 520px;
+        box-sizing: border-box;
+        box-shadow: var(--shadow-modal);
+        border: 1px solid var(--border-subtle);
         position: relative;
     }
 
@@ -221,40 +271,66 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        border-bottom: 1px solid #dee2e6;
-        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 12px;
         margin-bottom: 18px;
     }
 
     .modal-header h2 {
         margin: 0;
-        color: #333;
+        color: var(--brand-olive);
         font-size: 20px;
+        font-weight: 700;
     }
 
     .modal-close {
-        background: none;
+        background: var(--bg-muted);
         border: none;
-        font-size: 22px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 20px;
         font-weight: bold;
-        color: #666;
+        color: var(--text-secondary);
         cursor: pointer;
         line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .modal-close:hover {
-        color: #681827;
+        background-color: var(--brand-olive-soft);
+        color: var(--brand-olive);
     }
 
     .manage-form-section {
         display: none;
         margin-top: 20px;
         padding-top: 18px;
-        border-top: 1px dashed #ccc;
+        border-top: 1px dashed var(--border-input);
     }
 
     .manage-form-section.visible {
         display: block;
+    }
+
+    @media (max-width: 560px) {
+        .booking-card,
+        .modal-card {
+            padding: 22px 18px;
+        }
+
+        .form-row,
+        .search-actions-row {
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .search-actions-row {
+            gap: 10px;
+        }
     }
 </style>
 
