@@ -217,7 +217,9 @@ public class RoomBookingService {
         List<ReservaSala> reservasExistentes = roomBookingRepository.findBySala_IdSalaAndFecha(idSala, fecha);
 
         for (ReservaSala existente : reservasExistentes) {
-            // Si el ID existe (Update), ignora su propio registro para permitir modificar sin chocar consigo mismo
+            if (existente.getEstado() == EstadoReservaSala.CANCELADA) {
+                continue;
+            }
             if (idReservaActual != null && existente.getIdReserva().equals(idReservaActual)) {
                 continue;
             }
