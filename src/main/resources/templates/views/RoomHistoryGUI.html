@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments/head :: head('GSC - Historial de Salas')}"></th:block>
+    <style>
+        .history-container { max-width: 1300px; width: 95%; margin: 40px auto; background: white; padding: 32px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0, 0, 0, .1); }
+        .history-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; border-bottom: 2px solid #f3f4f6; padding-bottom: 15px; }
+        .history-header h2 { color: #677d29; margin: 0; }
+        .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin-bottom: 22px; }
+        .filter-field { flex: 1; min-width: 170px; }
+        .filter-field label { display: block; margin-bottom: 6px; color: #4b5563; font-weight: 600; }
+        .filter-field input, .filter-field select, .update-form input, .update-form select, .update-form textarea { width: 100%; padding: 9px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+        .button { border: 0; border-radius: 6px; padding: 10px 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+        .button-primary { background: #677d29; color: white; }
+        .button-clear { background: #e5e7eb; color: #374151; }
+        .table-wrapper { overflow-x: auto; }
+        .history-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        .history-table thead { background: #677d29; color: white; }
+        .history-table th, .history-table td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        .history-table tbody tr:hover { background: #f9fafb; }
+        .update-form { min-width: 180px; display: grid; gap: 8px; }
+        .message { padding: 12px; margin-bottom: 16px; border-radius: 6px; }
+        .success { background: #def7ec; color: #03543f; }
+        .error { background: #fde8e8; color: #9b1c1c; }
+        .empty { text-align: center; padding: 32px; color: #6b7280; }
+    </style>
+</head>
+<body style="background-color: #f3f4f6;">
+<div th:replace="~{fragments/header :: admin-header}"></div>
+<main class="history-container">
+    <div class="history-header">
+        <h2>Historial de Salas</h2>
+        <div>
+            <span th:text="${'Registros: ' + #lists.size(historial)}">Registros: 0</span>
+            <a th:href="@{/sala/reservas}" class="button button-primary">Gestionar reservas</a>
+        </div>
+    </div>
+
+    <div th:if="${mensajeExito}" class="message success" th:text="${mensajeExito}"></div>
+    <div th:if="${mensajeError}" class="message error" th:text="${mensajeError}"></div>
+
+    <form class="filters" th:action="@{/historial/sala}" method="get">
+        <div class="filter-field">
+            <label for="sala">Sala</label>
+            <select id="sala" name="sala">
+                <option value="">Todas las salas</option>
+                <option th:each="sala : ${salas}" th:value="${sala}" th:text="${sala}" th:selected="${sala == filtroSala}"></option>
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="responsable" th:text="${esAdministrador ? 'Responsable o documento' : 'Responsable'}">Responsable</label>
+            <input id="responsable" name="responsable" type="text" th:value="${filtroResponsable}" placeholder="Buscar responsable">
+        </div>
+        <div class="filter-field">
+            <label for="fecha">Fecha</label>
+            <input id="fecha" name="fecha" type="date" th:value="${filtroFecha}">
+        </div>
+        <div class="filter-field">
+            <label for="estadoFiltro">Estado</label>
+            <select id="estadoFiltro" name="estado">
+                <option value="">Todos los estados</option>
+                <option th:each="estado : ${estados}" th:value="${estado.name()}" th:text="${estado.name()}" th:selected="${estado == filtroEstado}"></option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="button button-primary">Filtrar</button>
+            <a th:href="@{/historial/sala}" class="button button-clear">Limpiar</a>
+        </div>
+    </form>
+
+    <div class="table-wrapper" th:if="${!#lists.isEmpty(historial)}">
+        <table class="history-table">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Sala</th>
+                <th>Responsable</th>
+                <th th:if="${esAdministrador}">Documento</th>
+                <th>Fecha</th>
+                <th>Horario</th>
+                <th>Estado</th>
+                <th>Comentarios</th>
+                <th>Actualizar</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="registro : ${historial}">
+                <td th:text="${registro.id}">1</td>
+                <td th:text="${registro.sala}">SALA-1</td>
+                <td th:text="${registro.responsable}">Nombre Apellido</td>
+                <td th:if="${esAdministrador}" th:text="${registro.documento}">1000000000</td>
+                <td th:text="${registro.fecha}">2026-12-04</td>
+                <td th:text="${registro.horario}">08:00 - 09:00</td>
+                <td th:text="${registro.estado.name()}">RESERVADA</td>
+                <td><span style="white-space: pre-line;" th:text="${registro.comentarios ?: '—'}">Comentario</span></td>
+                <td>
+                    <form class="update-form" method="post" th:action="@{/historial/sala/{id}/actualizar(id=${registro.id})}">
+                        <input type="hidden" name="salaFiltro" th:value="${filtroSala}">
+                        <input type="hidden" name="responsableFiltro" th:value="${filtroResponsable}">
+                        <input type="hidden" name="fechaFiltro" th:value="${filtroFecha}">
+                        <input type="hidden" name="estadoFiltro" th:value="${filtroEstado != null ? filtroEstado.name() : ''}">
+                        <select name="estado" aria-label="Actualizar estado">
+                            <option th:each="estado : ${estados}" th:value="${estado.name()}" th:text="${estado.name()}" th:selected="${estado == registro.estado}"></option>
+                        </select>
+                        <textarea name="comentario" rows="2" maxlength="2000" placeholder="Añadir comentario"></textarea>
+                        <button type="submit" class="button button-primary">Guardar</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="empty" th:if="${#lists.isEmpty(historial)}">No se encontraron registros para los filtros seleccionados.</div>
+</main>
+</body>
+</html>
