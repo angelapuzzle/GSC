@@ -93,7 +93,7 @@ public class RoomBookingController {
 
     // CANCELAR: Recibe únicamente el idReserva desde el input oculto
     @PostMapping("/eliminar")
-    public String eliminarReserva(@RequestParam("idReserva") Long idReserva,
+    public String cancelarReserva(@RequestParam("idReserva") Long idReserva,
                                   RedirectAttributes redirectAttributes) {
         try {
             roomBookingService.cancelarReserva(idReserva);
@@ -103,7 +103,7 @@ public class RoomBookingController {
             redirectAttributes.addFlashAttribute("mensajeError", e.getMessage());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("mensajeError",
-                    "Ocurrió un error inesperado al eliminar la reserva.");
+                    "Ocurrió un error inesperado al cancelar la reserva.");
         }
         return "redirect:/sala/reservas";
     }
