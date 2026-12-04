@@ -157,8 +157,9 @@
 
         <form class="filtros-form" th:action="@{/historial}" method="get">
             <div class="campo-filtro">
-                <label for="documento">Documento / Usuario:</label>
-                <input type="text" id="documento" name="documento" th:value="${param.documento}" placeholder="Buscar por documento o nombre...">
+                <label for="documento" th:text="${esAdministrador ? 'Documento / Usuario:' : 'Usuario:'}">Usuario:</label>
+                <input type="text" id="documento" name="documento" th:value="${param.documento}"
+                       th:placeholder="${esAdministrador ? 'Buscar por documento o nombre...' : 'Buscar por nombre...'}">
             </div>
             <div class="campo-filtro">
                 <label for="fecha">Fecha:</label>
@@ -183,7 +184,7 @@
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Documento</th>
+                        <th th:if="${esAdministrador}">Documento</th>
                         <th>Usuario</th>
                         <th>Cargo</th>
                         <th>Sala</th>
@@ -198,11 +199,20 @@
                 <tbody>
                     <tr th:each="reg : ${historial}">
                         <td th:text="${reg.idReserva}">1</td>
-                        <td th:text="${reg.usuario.serialIdentidad}">0123456789</td>
+                        <td th:if="${esAdministrador}" th:text="${reg.usuario.serialIdentidad}">0123456789</td>
                         <td th:text="${reg.usuario.nombreCompleto}">Juan Pérez</td>
                         <td th:text="${reg.usuario.cargo}">ESTUDIANTE</td>
                         <td th:text="${reg.computador.sala.idSala}">SALA-1</td>
                         <td th:text="'PC-' + ${reg.computador.numComputador}">PC-4</td>
                         <td th:text="${reg.fecha}">2026-11-16</td>
                         <td th:text="${reg.horaInicio}">08:15:00</td>
-                        <td th:text="${reg.horaFin != null ? reg.horaFin : '--:--'}">10:00:0
+                        <td th:text="${reg.horaFin != null ? reg.horaFin : '--:--'}">10:00:00</td>
+                        <td th:text="${reg.comentarios != null ? reg.comentarios : '--'}">--</td>
+                        <td th:text="${reg.horaFin != null ? 'Finalizado' : 'Activo'}">Activo</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
