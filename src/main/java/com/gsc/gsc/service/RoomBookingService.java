@@ -7,6 +7,7 @@ import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.Sala;
 import com.gsc.gsc.model.Usuario;
 import com.gsc.gsc.model.enums.CargoUsuario;
+import com.gsc.gsc.model.enums.EstadoReservaSala;
 import com.gsc.gsc.repository.ReservaSalaRepository;
 import com.gsc.gsc.repository.SalaRepository;
 
@@ -79,19 +80,28 @@ public class RoomBookingService {
 
     @Transactional
     public ReservaSala actualizarReserva(RoomBookingDto dto) {
-        if (!existeReserva(dto.getIdReserva())) {
-            throw new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + dto.getIdReserva());
+        if (dto == null || dto.getIdReserva() == null) {
+            throw new IllegalArgumentException("Debe indicar el ID de la reserva a actualizar.");
+        }
+
+        ReservaSala existente = roomBookingRepository.findById(dto.getIdReserva())
+                .orElseThrow(() -> new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + dto.getIdReserva()));
+
+        if (existente.getEstado() == EstadoReservaSala.CANCELADA || existente.getEstado() == EstadoReservaSala.FINALIZADA) {
+            throw new IllegalStateException("No se puede actualizar una reserva en estado " + existente.getEstado() + ".");
         }
 
         validarDto(dto);
+
         ReservaSala reservaActualizada = convertirDtoAEntidad(dto);
+        reservaActualizada.setEstado(existente.getEstado()); // conserva RESERVADA o EN_CURSO
         return roomBookingRepository.save(reservaActualizada);
     }
 
     // =========================================================================
     // DELETE: SOLO REVISA QUE EL ID EXISTA Y LO ELIMINA
     // =========================================================================
-
+/* 
     @Transactional
     public void eliminarReserva(Long idReserva) {
         if (!existeReserva(idReserva)) {
@@ -99,6 +109,30 @@ public class RoomBookingService {
         }
 
         roomBookingRepository.deleteById(idReserva);
+    }
+*/
+    // =========================================================================
+    // CANCELAR: SOLO REVISA QUE EL ID EXISTA Y REVISA QU ESTE ACTIVA PARA CANCELAR de momento remplaza a delete
+    // =========================================================================
+
+    @Transactional
+    public void cancelarReserva(Long idReserva) {
+        if (idReserva == null) {
+            throw new IllegalArgumentException("Debe indicar el ID de la reserva a cancelar.");
+        }
+
+        ReservaSala reserva = roomBookingRepository.findById(idReserva)
+                .orElseThrow(() -> new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + idReserva));
+
+        if (reserva.getEstado() == EstadoReservaSala.CANCELADA) {
+            throw new IllegalStateException("La reserva #" + idReserva + " ya está cancelada.");
+        }
+        if (reserva.getEstado() == EstadoReservaSala.FINALIZADA) {
+            throw new IllegalStateException("No se puede cancelar una reserva que ya está finalizada.");
+        }
+
+        reserva.setEstado(EstadoReservaSala.CANCELADA);
+        roomBookingRepository.save(reserva);
     }
 
 
