@@ -1,10 +1,16 @@
 package com.gsc.gsc.service;
 
 import com.gsc.gsc.dto.RoomBookingDto;
+import com.gsc.gsc.exception.InvalidUserStateException;
+import com.gsc.gsc.exception.ResourceNotFoundException;
 import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.Sala;
 import com.gsc.gsc.model.Usuario;
+import com.gsc.gsc.model.enums.CargoUsuario;
+import com.gsc.gsc.model.enums.EstadoReservaSala;
 import com.gsc.gsc.repository.ReservaSalaRepository;
+import com.gsc.gsc.repository.SalaRepository;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
@@ -20,6 +26,9 @@ import java.util.Set;
 public class RoomBookingService {
 
     private final ReservaSalaRepository roomBookingRepository;
+    private final SalaRepository salaRepository;
+    private final UsuarioService usuarioService;
+
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -27,8 +36,10 @@ public class RoomBookingService {
     private static final LocalTime HORA_APERTURA = LocalTime.of(7, 0);  // 7:00 AM
     private static final LocalTime HORA_CIERRE = LocalTime.of(20, 0);   // 8:00 PM
 
-    public RoomBookingService(ReservaSalaRepository roomBookingRepository) {
+    public RoomBookingService(ReservaSalaRepository roomBookingRepository, SalaRepository salaRepository, UsuarioService usuarioService) {
         this.roomBookingRepository = roomBookingRepository;
+        this.salaRepository = salaRepository;
+        this.usuarioService = usuarioService;
     }
 
     // =========================================================================
@@ -69,19 +80,28 @@ public class RoomBookingService {
 
     @Transactional
     public ReservaSala actualizarReserva(RoomBookingDto dto) {
-        if (!existeReserva(dto.getIdReserva())) {
-            throw new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + dto.getIdReserva());
+        if (dto == null || dto.getIdReserva() == null) {
+            throw new IllegalArgumentException("Debe indicar el ID de la reserva a actualizar.");
+        }
+
+        ReservaSala existente = roomBookingRepository.findById(dto.getIdReserva())
+                .orElseThrow(() -> new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + dto.getIdReserva()));
+
+        if (existente.getEstado() == EstadoReservaSala.CANCELADA || existente.getEstado() == EstadoReservaSala.FINALIZADA) {
+            throw new IllegalStateException("No se puede actualizar una reserva en estado " + existente.getEstado() + ".");
         }
 
         validarDto(dto);
+
         ReservaSala reservaActualizada = convertirDtoAEntidad(dto);
+        reservaActualizada.setEstado(existente.getEstado()); // conserva RESERVADA o EN_CURSO
         return roomBookingRepository.save(reservaActualizada);
     }
 
     // =========================================================================
     // DELETE: SOLO REVISA QUE EL ID EXISTA Y LO ELIMINA
     // =========================================================================
-
+/* 
     @Transactional
     public void eliminarReserva(Long idReserva) {
         if (!existeReserva(idReserva)) {
@@ -89,6 +109,30 @@ public class RoomBookingService {
         }
 
         roomBookingRepository.deleteById(idReserva);
+    }
+*/
+    // =========================================================================
+    // CANCELAR: SOLO REVISA QUE EL ID EXISTA Y REVISA QU ESTE ACTIVA PARA CANCELAR de momento remplaza a delete
+    // =========================================================================
+
+    @Transactional
+    public void cancelarReserva(Long idReserva) {
+        if (idReserva == null) {
+            throw new IllegalArgumentException("Debe indicar el ID de la reserva a cancelar.");
+        }
+
+        ReservaSala reserva = roomBookingRepository.findById(idReserva)
+                .orElseThrow(() -> new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + idReserva));
+
+        if (reserva.getEstado() == EstadoReservaSala.CANCELADA) {
+            throw new IllegalStateException("La reserva #" + idReserva + " ya está cancelada.");
+        }
+        if (reserva.getEstado() == EstadoReservaSala.FINALIZADA) {
+            throw new IllegalStateException("No se puede cancelar una reserva que ya está finalizada.");
+        }
+
+        reserva.setEstado(EstadoReservaSala.CANCELADA);
+        roomBookingRepository.save(reserva);
     }
 
 
@@ -112,6 +156,10 @@ public class RoomBookingService {
         }
         if (!existeUsuario(dto.getSerialIdentidad().trim())) {
             throw new IllegalArgumentException("No existe ningún usuario registrado con el ID: " + dto.getSerialIdentidad());
+        }
+
+        if (!esUsuarioValidoParaReserva(dto.getSerialIdentidad().trim())) {
+            throw new IllegalArgumentException("El usuario con ID " + dto.getSerialIdentidad() + " no tiene permitido reservar salas.");
         }
 
         if (!dto.getHoraInicio().isBefore(dto.getHoraFin())) {
@@ -205,8 +253,21 @@ public class RoomBookingService {
     }
 
     public boolean existeUsuario(String serialIdentidad) {
-        // TODO: Conectar con usuarioRepository.existsById(serialIdentidad)
-        return true;
+        try {
+            usuarioService.obtenerUsuario(serialIdentidad.trim());
+            return true;
+        } catch (ResourceNotFoundException e) {
+            return false;
+        }
+    }
+
+    public boolean esUsuarioValidoParaReserva(String serialIdentidad) {
+        Usuario usuario = usuarioService.obtenerUsuario(serialIdentidad.trim());
+        if (usuario == null || !Boolean.TRUE.equals(usuario.getActivo())) {
+            return false;
+        }
+        CargoUsuario cargo = usuario.getCargo();
+        return cargo == CargoUsuario.DOCENTE || cargo == CargoUsuario.ADMINISTRATIVO;
     }
 
     public boolean estaEnHorarioHabil(LocalTime horaInicio, LocalTime horaFin) {
