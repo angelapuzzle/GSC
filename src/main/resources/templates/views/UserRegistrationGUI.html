@@ -81,9 +81,9 @@
             <form th:action="@{/sala/registrar}" method="post">
                 <div class="campo-grupo">
                     <label>¿Qué vas a hacer?</label>
-                    <select name="tipoAccion" required>
-                        <option value="INGRESO">Ingresar a la sala</option>
-                        <option value="SALIDA">Salir de la sala</option>
+                    <select name="tipoAccion" required onchange="window.location.href='/sala/registro?tipoAccion=' + this.value">
+                        <option value="INGRESO" th:selected="${tipoAccionActual == 'INGRESO'}">Ingresar a la sala</option>
+                        <option value="SALIDA" th:selected="${tipoAccionActual == 'SALIDA'}">Salir de la sala</option>
                     </select>
                 </div>
 
@@ -93,7 +93,7 @@
                 </div>
 
                 <div class="campo-grupo">
-                    <label>¿Dónde te quieres sentar?</label>
+                    <label th:text="${tipoAccionActual == 'SALIDA' ? '¿De qué puesto vas a salir?' : '¿Dónde te quieres sentar?'}"></label>
                     <select name="equipoSeleccionado" required>
                         <option value="" disabled selected>-- Elige un puesto --</option>
                         <option th:each="pc : ${equiposHabilitados}"

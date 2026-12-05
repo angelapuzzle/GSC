@@ -11,4 +11,7 @@ public interface ReservaComputadorRepository extends JpaRepository<ReservaComput
     Optional<ReservaComputador> findByUsuarioAndComputadorAndHoraFinIsNull(Usuario usuario, Computador computador);
 
     boolean existsByUsuarioAndHoraFinIsNull(Usuario usuario);
+
+    Optional<ReservaComputador> findByComputadorAndHoraFinIsNull(Computador computador);
+
 }
