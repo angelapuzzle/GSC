@@ -1,10 +1,16 @@
 package com.gsc.gsc.service;
 
 import com.gsc.gsc.dto.RoomBookingDto;
+import com.gsc.gsc.exception.InvalidUserStateException;
+import com.gsc.gsc.exception.ResourceNotFoundException;
 import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.Sala;
 import com.gsc.gsc.model.Usuario;
+import com.gsc.gsc.model.enums.CargoUsuario;
+import com.gsc.gsc.model.enums.EstadoReservaSala;
 import com.gsc.gsc.repository.ReservaSalaRepository;
+import com.gsc.gsc.repository.SalaRepository;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
@@ -20,6 +26,9 @@ import java.util.Set;
 public class RoomBookingService {
 
     private final ReservaSalaRepository roomBookingRepository;
+    private final SalaRepository salaRepository;
+    private final UsuarioService usuarioService;
+
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -27,8 +36,10 @@ public class RoomBookingService {
     private static final LocalTime HORA_APERTURA = LocalTime.of(7, 0);  // 7:00 AM
     private static final LocalTime HORA_CIERRE = LocalTime.of(20, 0);   // 8:00 PM
 
-    public RoomBookingService(ReservaSalaRepository roomBookingRepository) {
+    public RoomBookingService(ReservaSalaRepository roomBookingRepository, SalaRepository salaRepository, UsuarioService usuarioService) {
         this.roomBookingRepository = roomBookingRepository;
+        this.salaRepository = salaRepository;
+        this.usuarioService = usuarioService;
     }
 
     // =========================================================================
@@ -41,7 +52,7 @@ public class RoomBookingService {
             throw new IllegalStateException("Ya existe una reserva registrada con el ID: " + dto.getIdReserva());
         }
 
-        validarDto(dto);
+        validarReservaEntrante(dto);
         ReservaSala nuevaReserva = convertirDtoAEntidad(dto);
         return roomBookingRepository.save(nuevaReserva);
     }
@@ -69,19 +80,28 @@ public class RoomBookingService {
 
     @Transactional
     public ReservaSala actualizarReserva(RoomBookingDto dto) {
-        if (!existeReserva(dto.getIdReserva())) {
-            throw new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + dto.getIdReserva());
+        if (dto == null || dto.getIdReserva() == null) {
+            throw new IllegalArgumentException("Debe indicar el ID de la reserva a actualizar.");
         }
 
-        validarDto(dto);
+        ReservaSala existente = roomBookingRepository.findById(dto.getIdReserva())
+                .orElseThrow(() -> new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + dto.getIdReserva()));
+
+        if (existente.getEstado() == EstadoReservaSala.CANCELADA || existente.getEstado() == EstadoReservaSala.FINALIZADA) {
+            throw new IllegalStateException("No se puede actualizar una reserva en estado " + existente.getEstado() + ".");
+        }
+
+        validarReservaEntrante(dto);
+
         ReservaSala reservaActualizada = convertirDtoAEntidad(dto);
+        reservaActualizada.setEstado(existente.getEstado()); // conserva RESERVADA o EN_CURSO
         return roomBookingRepository.save(reservaActualizada);
     }
 
     // =========================================================================
     // DELETE: SOLO REVISA QUE EL ID EXISTA Y LO ELIMINA
     // =========================================================================
-
+/* 
     @Transactional
     public void eliminarReserva(Long idReserva) {
         if (!existeReserva(idReserva)) {
@@ -90,41 +110,60 @@ public class RoomBookingService {
 
         roomBookingRepository.deleteById(idReserva);
     }
+*/
+    // =========================================================================
+    // CANCELAR: SOLO REVISA QUE EL ID EXISTA Y REVISA QU ESTE ACTIVA PARA CANCELAR de momento remplaza a delete
+    // =========================================================================
+
+    @Transactional
+    public void cancelarReserva(Long idReserva) {
+        if (idReserva == null) {
+            throw new IllegalArgumentException("Debe indicar el ID de la reserva a cancelar.");
+        }
+
+        ReservaSala reserva = roomBookingRepository.findById(idReserva)
+                .orElseThrow(() -> new IllegalArgumentException("No existe ninguna reserva registrada con el ID: " + idReserva));
+
+        if (reserva.getEstado() == EstadoReservaSala.CANCELADA) {
+            throw new IllegalStateException("La reserva #" + idReserva + " ya está cancelada.");
+        }
+        if (reserva.getEstado() == EstadoReservaSala.FINALIZADA) {
+            throw new IllegalStateException("No se puede cancelar una reserva que ya está finalizada.");
+        }
+
+        reserva.setEstado(EstadoReservaSala.CANCELADA);
+        roomBookingRepository.save(reserva);
+    }
 
 
     // =========================================================================
-    // 1. VALIDACIÓN INTEGRAL DEL DTO
+    // 1. VALIDACIÓN DEL DTO NO EN EXISTENCIA DE ATRIBUTOS SINO EN LOGICA DE ATRIBUTOS
     // =========================================================================
 
-    public void validarDto(RoomBookingDto dto) {
-        if (dto.getIdSala() == null || dto.getIdSala().isBlank()) {
-            throw new IllegalArgumentException("Debe ingresar el ID de la sala.");
-        }
-        if (dto.getSerialIdentidad() == null || dto.getSerialIdentidad().isBlank()) {
-            throw new IllegalArgumentException("Debe ingresar el serial o ID del usuario.");
-        }
-        if (dto.getFecha() == null || dto.getHoraInicio() == null || dto.getHoraFin() == null) {
-            throw new IllegalArgumentException("La fecha, hora de inicio y hora de fin son obligatorias.");
-        }
+    public void validarReservaEntrante(RoomBookingDto dto) {
+        String idSalaLimpio = dto.getIdSala().trim();
+        String serialLimpio = dto.getSerialIdentidad().trim();
 
-        if (!existeSala(dto.getIdSala().trim())) {
-            throw new IllegalArgumentException("No existe ninguna sala registrada con el ID: " + dto.getIdSala());
+        if (!existeSala(idSalaLimpio)) {
+            throw new ResourceNotFoundException("No existe ninguna sala registrada con el ID: " + dto.getIdSala());
         }
-        if (!existeUsuario(dto.getSerialIdentidad().trim())) {
-            throw new IllegalArgumentException("No existe ningún usuario registrado con el ID: " + dto.getSerialIdentidad());
+        if (!existeUsuario(serialLimpio)) {
+            throw new ResourceNotFoundException("No existe ningún usuario registrado con el ID: " + dto.getSerialIdentidad());
         }
-
+        if (!esUsuarioValidoParaReserva(serialLimpio)) {
+            throw new InvalidUserStateException("El usuario con ID " + dto.getSerialIdentidad() + " no tiene permitido reservar salas.");
+        }
         if (!dto.getHoraInicio().isBefore(dto.getHoraFin())) {
             throw new IllegalArgumentException("La hora de inicio debe ser menor que la hora de finalización.");
         }
         if (!estaEnHorarioHabil(dto.getHoraInicio(), dto.getHoraFin())) {
             throw new IllegalArgumentException("Horario no permitido: las reservas solo pueden realizarse entre las 7:00 AM y las 8:00 PM.");
         }
-        if (haySobrelapamiento(dto.getIdSala().trim(), dto.getFecha(), dto.getHoraInicio(), dto.getHoraFin(), dto.getIdReserva())) {
+        if (haySobrelapamiento(idSalaLimpio, dto.getFecha(), dto.getHoraInicio(), dto.getHoraFin(), dto.getIdReserva())) {
             throw new IllegalStateException("La sala ya está reservada en ese rango horario.");
         }
     }
-
+    
     // =========================================================================
     // 2. CONVERSIÓN PURA (DTO -> ENTIDAD)
     // =========================================================================
@@ -200,13 +239,28 @@ public class RoomBookingService {
     }
 
     public boolean existeSala(String idSala) {
-        // TODO: Conectar con salaRepository.existsById(idSala)
-        return true;
+        if (idSala == null || idSala.isBlank()) {
+            return false;
+        }
+        return salaRepository.existsById(idSala.trim());
     }
 
     public boolean existeUsuario(String serialIdentidad) {
-        // TODO: Conectar con usuarioRepository.existsById(serialIdentidad)
-        return true;
+        try {
+            usuarioService.obtenerUsuario(serialIdentidad.trim());
+            return true;
+        } catch (ResourceNotFoundException e) {
+            return false;
+        }
+    }
+
+    public boolean esUsuarioValidoParaReserva(String serialIdentidad) {
+        Usuario usuario = usuarioService.obtenerUsuario(serialIdentidad.trim());
+        if (usuario == null || !Boolean.TRUE.equals(usuario.getActivo())) {
+            return false;
+        }
+        CargoUsuario cargo = usuario.getCargo();
+        return cargo == CargoUsuario.DOCENTE || cargo == CargoUsuario.ADMINISTRATIVO;
     }
 
     public boolean estaEnHorarioHabil(LocalTime horaInicio, LocalTime horaFin) {

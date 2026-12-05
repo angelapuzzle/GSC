@@ -91,19 +91,19 @@ public class RoomBookingController {
         return "redirect:/sala/reservas";
     }
 
-    // DELETE: Recibe únicamente el idReserva desde el input oculto
+    // CANCELAR: Recibe únicamente el idReserva desde el input oculto
     @PostMapping("/eliminar")
-    public String eliminarReserva(@RequestParam("idReserva") Long idReserva,
+    public String cancelarReserva(@RequestParam("idReserva") Long idReserva,
                                   RedirectAttributes redirectAttributes) {
         try {
-            roomBookingService.eliminarReserva(idReserva);
+            roomBookingService.cancelarReserva(idReserva);
             redirectAttributes.addFlashAttribute("mensajeExito",
-                    "Reserva #" + idReserva + " eliminada correctamente.");
+                    "Reserva #" + idReserva + " cancelada correctamente.");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("mensajeError", e.getMessage());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("mensajeError",
-                    "Ocurrió un error inesperado al eliminar la reserva.");
+                    "Ocurrió un error inesperado al cancelar la reserva.");
         }
         return "redirect:/sala/reservas";
     }
