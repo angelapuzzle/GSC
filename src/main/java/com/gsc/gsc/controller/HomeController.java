@@ -26,7 +26,7 @@ public class HomeController {
                 //log.info("User role: " + role); // Debugging line to print the user's role
                 
                 if (role.equals("ROLE_ADMIN") || role.equals("ROLE_MONITOR")) {
-                    return "redirect:/sala/seleccionar";
+                    return "redirect:/sala/monitoreo";
                 } else if (role.equals("ROLE_USER")) {
                     return "redirect:/sala/registro";
                 }
