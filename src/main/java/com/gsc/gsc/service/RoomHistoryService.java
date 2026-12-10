@@ -2,10 +2,12 @@ package com.gsc.gsc.service;
 
 import com.gsc.gsc.dto.RoomHistoryEntryDto;
 import com.gsc.gsc.model.ReservaSala;
+import com.gsc.gsc.model.Sala;
+import com.gsc.gsc.model.enums.DisponibilidadSala;
 import com.gsc.gsc.model.enums.EstadoReservaSala;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.TypedQuery;
+import com.gsc.gsc.repository.ReservaSalaRepository;
+import com.gsc.gsc.repository.SalaRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,51 +17,66 @@ import java.util.List;
 @Service
 public class RoomHistoryService {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final ReservaSalaRepository reservaSalaRepository;
+    private final SalaRepository salaRepository;
+
+    public RoomHistoryService(ReservaSalaRepository reservaSalaRepository, SalaRepository salaRepository) {
+        this.reservaSalaRepository = reservaSalaRepository;
+        this.salaRepository = salaRepository;
+    }
 
     @Transactional(readOnly = true)
     public List<RoomHistoryEntryDto> buscar(String sala, String responsable, LocalDate fecha,
                                             EstadoReservaSala estado, boolean administrador) {
-        String selection = administrador
-                ? "new com.gsc.gsc.dto.RoomHistoryEntryDto(r.idReserva, s.idSala, "
-                    + "concat(u.nombre, concat(' ', u.apellido)), u.serialIdentidad, "
-                    + "r.fecha, r.horaInicio, r.horaFin, r.estado, r.comentarios)"
-                : "new com.gsc.gsc.dto.RoomHistoryEntryDto(r.idReserva, s.idSala, "
-                    + "concat(u.nombre, concat(' ', u.apellido)), r.fecha, r.horaInicio, "
-                    + "r.horaFin, r.estado, r.comentarios)";
-
-        String jpql = "select " + selection
-                + " from ReservaSala r join r.sala s join r.usuario u"
-                + " where (:sala = '' or lower(s.idSala) like lower(concat('%', :sala, '%')))"
-                + " and (:fecha is null or r.fecha = :fecha)"
-                + " and (:estado is null or r.estado = :estado)"
-                + " and (:responsable = '' or lower(concat(u.nombre, concat(' ', u.apellido)))"
-                + " like lower(concat('%', :responsable, '%'))"
-                + (administrador
-                    ? " or lower(u.serialIdentidad) like lower(concat('%', :responsable, '%'))"
-                    : "")
-                + ") order by r.fecha desc, r.horaInicio desc";
-
-        TypedQuery<RoomHistoryEntryDto> query = entityManager.createQuery(jpql, RoomHistoryEntryDto.class);
-        query.setParameter("sala", normalizar(sala));
-        query.setParameter("responsable", normalizar(responsable));
-        query.setParameter("fecha", fecha);
-        query.setParameter("estado", estado);
-        return query.getResultList();
+        String salaNormalizada = normalizar(sala);
+        String responsableNormalizado = normalizar(responsable);
+        return administrador
+                ? reservaSalaRepository.buscarHistorialAdministrador(
+                        salaNormalizada, responsableNormalizado, fecha, estado)
+                : reservaSalaRepository.buscarHistorialMonitor(
+                        salaNormalizada, responsableNormalizado, fecha, estado);
     }
 
     @Transactional(readOnly = true)
     public List<String> obtenerSalas() {
-        return entityManager.createQuery("select s.idSala from Sala s order by s.idSala", String.class)
-                .getResultList();
+        return salaRepository.findAll(Sort.by(Sort.Direction.ASC, "idSala")).stream()
+                .map(Sala::getIdSala)
+                .toList();
     }
 
     @Transactional
     public void actualizar(Long id, EstadoReservaSala estado, String comentario) {
-        ReservaSala reserva = entityManager.find(ReservaSala.class, id);
-        if (reserva == null) {
-            throw new IllegalArgumentException("No existe un registro de historial con el ID " + id + ".");
+        if (estado != EstadoReservaSala.CANCELADA && estado != EstadoReservaSala.FINALIZADA) {
+            throw new IllegalArgumentException("La reserva solo puede cancelarse o finalizarse.");
+        }
+
+        ReservaSala reserva = reservaSalaRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No existe un registro de historial con el ID " + id + "."));
+        String idSala = reserva.getSala() == null ? null : reserva.getSala().getIdSala();
+        Sala sala = idSala == null ? null : salaRepository.findById(idSala).orElse(null);
+        if (sala == null) {
+            throw new IllegalArgumentException(idSala == null
+                    ? "No existe la sala asociada a la reserva."
+                    : "No existe la sala con ID: " + idSala + ".");
+        }
+
+        EstadoReservaSala estadoActual = reservaSalaRepository.findEstadoByIdReserva(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No existe un registro de historial con el ID " + id + "."));
+
+        boolean estadoTerminal = estadoActual == EstadoReservaSala.CANCELADA
+                || estadoActual == EstadoReservaSala.FINALIZADA;
+        if (estadoTerminal && estado != estadoActual) {
+            throw new IllegalArgumentException("Una reserva cancelada o finalizada no puede cambiar de estado.");
+        }
+        if (!estadoTerminal && estado == EstadoReservaSala.CANCELADA
+                && estadoActual != EstadoReservaSala.RESERVADA) {
+            throw new IllegalArgumentException("Solo se puede cancelar una reserva en estado RESERVADA.");
+        }
+        if (!estadoTerminal && estado == EstadoReservaSala.FINALIZADA
+                && estadoActual != EstadoReservaSala.EN_CURSO) {
+            throw new IllegalArgumentException("Solo se puede finalizar una reserva en estado EN CURSO.");
         }
 
         String comentarioNuevo = comentario == null ? "" : comentario.strip();
@@ -70,12 +87,14 @@ public class RoomHistoryService {
                     : comentarios + "\n" + comentarioNuevo;
         }
 
-        entityManager.createQuery("update ReservaSala r set r.estado = :estado, r.comentarios = :comentarios"
-                        + " where r.idReserva = :id")
-                .setParameter("estado", estado)
-                .setParameter("comentarios", comentarios)
-                .setParameter("id", id)
-                .executeUpdate();
+        int actualizadas = reservaSalaRepository.actualizarEstadoYComentarios(
+                id, estadoActual, estado, comentarios);
+        if (actualizadas != 1) {
+            throw new IllegalArgumentException("El estado de la reserva cambió. Actualice el historial e intente de nuevo.");
+        }
+
+        sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
+        salaRepository.save(sala);
     }
 
     private String normalizar(String valor) {

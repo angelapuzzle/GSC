@@ -8,6 +8,8 @@ import com.gsc.gsc.model.Usuario;
 import com.gsc.gsc.model.enums.CargoUsuario;
 import com.gsc.gsc.model.enums.DisponibilidadSala;
 import com.gsc.gsc.model.enums.EstadoReservaSala;
+import com.gsc.gsc.repository.ReservaSalaRepository;
+import com.gsc.gsc.repository.SalaRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +19,12 @@ import org.springframework.context.annotation.Import;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @DataJpaTest
 @Import(RoomHistoryService.class)
@@ -47,10 +53,23 @@ class RoomHistoryServiceTest {
     }
 
     @Test
-    void actualizaEstadoYAgregaComentarioSinEliminarElAnterior() {
+    void rechazaEstadosNoPermitidosYTransicionesInvalidas() {
         Long id = crearReserva("1000000002", "Luis", "Pérez", "Comentario inicial");
 
-        roomHistoryService.actualizar(id, EstadoReservaSala.EN_CURSO, "Seguimiento realizado");
+        assertThatThrownBy(() -> roomHistoryService.actualizar(id, EstadoReservaSala.EN_CURSO, "Seguimiento"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        establecerEstado(id, EstadoReservaSala.EN_CURSO);
+        assertThatThrownBy(() -> roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, "Cancelación"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void cancelaReservaReservadaYDejaLaSalaDisponible() {
+        Long id = crearReserva("1000000003", "Sofía", "López", "Comentario inicial");
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.OCUPADA);
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, "Cancelada por el responsable");
 
         EstadoReservaSala estado = entityManager.createQuery(
                         "select r.estado from ReservaSala r where r.idReserva = :id", EstadoReservaSala.class)
@@ -60,23 +79,98 @@ class RoomHistoryServiceTest {
                         "select r.comentarios from ReservaSala r where r.idReserva = :id", String.class)
                 .setParameter("id", id)
                 .getSingleResult();
+        DisponibilidadSala disponibilidad = entityManager.createQuery(
+                        "select s.disponibilidad from Sala s where s.idSala = 'SALA-1'", DisponibilidadSala.class)
+                .getSingleResult();
 
-        assertThat(estado).isEqualTo(EstadoReservaSala.EN_CURSO);
-        assertThat(comentarios).isEqualTo("Comentario inicial\nSeguimiento realizado");
+        assertThat(estado).isEqualTo(EstadoReservaSala.CANCELADA);
+        assertThat(comentarios).isEqualTo("Comentario inicial\nCancelada por el responsable");
+        assertThat(disponibilidad).isEqualTo(DisponibilidadSala.DISPONIBLE);
+    }
+
+    @Test
+    void finalizaReservaEnCursoYDejaLaSalaDisponible() {
+        Long id = crearReserva("1000000004", "Mateo", "Ruiz", null);
+        establecerEstado(id, EstadoReservaSala.EN_CURSO);
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.OCUPADA);
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.FINALIZADA, null);
+
+        EstadoReservaSala estado = entityManager.createQuery(
+                        "select r.estado from ReservaSala r where r.idReserva = :id", EstadoReservaSala.class)
+                .setParameter("id", id)
+                .getSingleResult();
+        DisponibilidadSala disponibilidad = entityManager.createQuery(
+                        "select s.disponibilidad from Sala s where s.idSala = 'SALA-1'", DisponibilidadSala.class)
+                .getSingleResult();
+
+        assertThat(estado).isEqualTo(EstadoReservaSala.FINALIZADA);
+        assertThat(disponibilidad).isEqualTo(DisponibilidadSala.DISPONIBLE);
+    }
+
+    @Test
+    void noPermiteCambiarUnaReservaYaProcesada() {
+        Long id = crearReserva("1000000005", "Valentina", "Díaz", null);
+        establecerEstado(id, EstadoReservaSala.CANCELADA);
+
+        assertThatThrownBy(() -> roomHistoryService.actualizar(id, EstadoReservaSala.FINALIZADA, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void filtraReservasPorFechaExacta() {
+        crearReserva("1000000006", "Carlos", "Mora", null);
+        crearReserva("1000000007", "Laura", "Ríos", null, LocalDate.of(2026, 12, 5));
+
+        LocalDate fecha = LocalDate.of(2026, 12, 4);
+        List<RoomHistoryEntryDto> resultadoMonitor = roomHistoryService.buscar(
+                null, null, fecha, null, false);
+        List<RoomHistoryEntryDto> resultadoAdministrador = roomHistoryService.buscar(
+                null, null, fecha, null, true);
+
+        assertThat(resultadoMonitor).hasSize(1);
+        assertThat(resultadoMonitor.get(0).getFecha()).isEqualTo(fecha);
+        assertThat(resultadoAdministrador).hasSize(1);
+        assertThat(resultadoAdministrador.get(0).getFecha()).isEqualTo(fecha);
+    }
+
+    @Test
+    void informaCuandoLaSalaAsociadaNoExiste() {
+        ReservaSalaRepository reservaSalaRepository = mock(ReservaSalaRepository.class);
+        SalaRepository salaRepository = mock(SalaRepository.class);
+        ReservaSala reserva = new ReservaSala();
+        Sala sala = new Sala();
+        sala.setIdSala("SALA-INEXISTENTE");
+        reserva.setSala(sala);
+        when(reservaSalaRepository.findById(1L)).thenReturn(Optional.of(reserva));
+        when(salaRepository.findById("SALA-INEXISTENTE")).thenReturn(Optional.empty());
+
+        RoomHistoryService service = new RoomHistoryService(reservaSalaRepository, salaRepository);
+
+        assertThatThrownBy(() -> service.actualizar(1L, EstadoReservaSala.CANCELADA, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("No existe la sala");
     }
 
     private Long crearReserva(String documento, String nombre, String apellido, String comentario) {
+        return crearReserva(documento, nombre, apellido, comentario, LocalDate.of(2026, 12, 4));
+    }
+
+    private Long crearReserva(String documento, String nombre, String apellido, String comentario, LocalDate fecha) {
         AppUser appUser = new AppUser();
         appUser.setUsername("responsable-" + documento);
         appUser.setPassword("password");
         appUser.setRole("USER");
         entityManager.persist(appUser);
 
-        Sala sala = new Sala();
-        sala.setIdSala("SALA-1");
-        sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
-        sala.setResponsable(appUser);
-        entityManager.persist(sala);
+        Sala sala = entityManager.find(Sala.class, "SALA-1");
+        if (sala == null) {
+            sala = new Sala();
+            sala.setIdSala("SALA-1");
+            sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
+            sala.setResponsable(appUser);
+            entityManager.persist(sala);
+        }
 
         Usuario usuario = new Usuario();
         usuario.setSerialIdentidad(documento);
@@ -89,12 +183,28 @@ class RoomHistoryServiceTest {
         ReservaSala reserva = new ReservaSala();
         reserva.setSala(sala);
         reserva.setUsuario(usuario);
-        reserva.setFecha(LocalDate.of(2026, 12, 4));
+        reserva.setFecha(fecha);
         reserva.setHoraInicio(LocalTime.of(8, 0));
         reserva.setHoraFin(LocalTime.of(9, 0));
         reserva.setComentarios(comentario);
         entityManager.persist(reserva);
         entityManager.flush();
         return reserva.getIdReserva();
+    }
+
+    private void establecerEstado(Long id, EstadoReservaSala estado) {
+        entityManager.createNativeQuery("update reserva_sala set estado_reserva = :estado where id_reserva = :id")
+                .setParameter("estado", estado.name())
+                .setParameter("id", id)
+                .executeUpdate();
+        entityManager.flush();
+    }
+
+    private void establecerDisponibilidadSala(String idSala, DisponibilidadSala disponibilidad) {
+        entityManager.createQuery("update Sala s set s.disponibilidad = :disponibilidad where s.idSala = :idSala")
+                .setParameter("disponibilidad", disponibilidad)
+                .setParameter("idSala", idSala)
+                .executeUpdate();
+        entityManager.flush();
     }
 }
