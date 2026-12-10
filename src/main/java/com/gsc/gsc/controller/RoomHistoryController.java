@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 
 @Controller
@@ -32,7 +33,7 @@ public class RoomHistoryController {
     public String mostrarHistorial(
             @RequestParam(required = false) String sala,
             @RequestParam(required = false) String responsable,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate fecha,
             @RequestParam(required = false) String estado,
             Authentication authentication,
             Model model) {
@@ -46,7 +47,7 @@ public class RoomHistoryController {
         model.addAttribute("esAdministrador", administrador);
         model.addAttribute("filtroSala", sala == null ? "" : sala);
         model.addAttribute("filtroResponsable", responsable == null ? "" : responsable);
-        model.addAttribute("filtroFecha", fecha);
+        model.addAttribute("filtroFecha", fecha == null ? "" : fecha.format(DateTimeFormatter.ISO_LOCAL_DATE));
         model.addAttribute("filtroEstado", estadoSeleccionado);
         return "views/RoomHistoryGUI";
     }

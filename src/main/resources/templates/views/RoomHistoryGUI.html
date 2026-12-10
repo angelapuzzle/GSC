@@ -55,7 +55,7 @@
         </div>
         <div class="filter-field">
             <label for="fecha">Fecha</label>
-            <input id="fecha" name="fecha" type="date" th:value="${filtroFecha}">
+            <input id="fecha" name="fecha" type="date" lang="en-CA" th:value="${filtroFecha}">
         </div>
         <div class="filter-field">
             <label for="estadoFiltro">Estado</label>
@@ -102,7 +102,8 @@
                         <input type="hidden" name="fechaFiltro" th:value="${filtroFecha}">
                         <input type="hidden" name="estadoFiltro" th:value="${filtroEstado != null ? filtroEstado.name() : ''}">
                         <select name="estado" aria-label="Actualizar estado">
-                            <option th:each="estado : ${estados}" th:value="${estado.name()}" th:text="${estado.name()}" th:selected="${estado == registro.estado}"></option>
+                            <option value="CANCELADA">CANCELADA</option>
+                            <option value="FINALIZADA">FINALIZADA</option>
                         </select>
                         <textarea name="comentario" rows="2" maxlength="2000" placeholder="Añadir comentario"></textarea>
                         <button type="submit" class="button button-primary">Guardar</button>
