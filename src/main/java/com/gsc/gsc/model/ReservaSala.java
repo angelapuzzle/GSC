@@ -76,4 +76,7 @@ public class ReservaSala {
 
     public Set<String> getSerialesInvitados() { return serialesInvitados; }
     public void setSerialesInvitados(Set<String> serialesInvitados) { this.serialesInvitados = serialesInvitados; }
+
+    public EstadoReservaSala getEstado() { return estado; }
+    public void setEstado(EstadoReservaSala estado) { this.estado = estado; }
 }

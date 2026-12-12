@@ -54,6 +54,52 @@
             background-color: #fde8e8;
             color: #9b1c1c;
         }
+        .salas-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+            flex-wrap: wrap;
+        }
+
+        .sala-btn {
+            padding: 8px 18px;
+            border-radius: 8px;
+            border: 1px solid #d1d5db;
+            background-color: #f9fafb;
+            color: #374151;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .sala-btn:hover {
+            background-color: #e5e7eb;
+        }
+
+        .sala-btn.activa {
+            background-color: #677d29;
+            color: white;
+            border-color: #677d29;
+        }
+
+        .estado-select {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #d1d5db;
+            background-color: #f9fafb;
+            color: #374151;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .estado-select:focus {
+            outline: none;
+            border-color: #677d29;
+        }
     </style>
 </head>
 <body style="background-color: #f3f4f6;">
@@ -63,7 +109,14 @@
     <div style="display: flex; justify-content: center; padding: 3rem 2rem; box-sizing: border-box;">
         <div class="monitoreo-panel">
             <h2 style="color: #677d29; margin-top: 0; font-size: 22px;">Estado Actual de la Sala de Cómputo</h2>
-            
+            <div class="salas-bar">
+                <a th:each="sala : ${salas}"
+                   th:href="@{/sala/monitoreo(idSala=${sala.idSala})}"
+                   th:text="${sala.idSala}"
+                   class="sala-btn"
+                   th:classappend="${sala.idSala == salaActual} ? 'activa' : ''">
+                </a>
+            </div>
             <div style="display: flex; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap;">
                 
                 <div style="flex: 1; min-width: 150px; background: #e5e7eb; border: 1px solid #d1d5db; padding: 1.5rem; border-radius: 8px; text-align: center;">
@@ -93,6 +146,7 @@
                             <th>Computador</th>
                             <th>Sala</th>
                             <th>Estado del Equipo</th>
+                            <th>Cambiar Estado</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -104,6 +158,17 @@
                                       th:classappend="${pc.disponibilidad.name() == 'DISPONIBLE' ? 'status-disponible' : (pc.disponibilidad.name() == 'OCUPADO' ? 'status-ocupado' : 'status-mantenimiento')}"
                                       th:text="${pc.disponibilidad.name()}">
                                 </span>
+                            </td>
+                            <td>
+                                <form th:action="@{/sala/cambiar-estado}" method="post" style="margin: 0;">
+                                    <input type="hidden" name="idSala" th:value="${pc.sala.idSala}" />
+                                    <input type="hidden" name="numComputador" th:value="${pc.numComputador}" />
+                                    <select name="nuevoEstado" class="estado-select" onchange="this.form.submit()">
+                                    <option value="" selected disabled>-- Cambiar estado --</option>
+                                    <option value="DISPONIBLE" th:if="${pc.disponibilidad.name() != 'DISPONIBLE'}">Disponible</option>
+                                    <option value="MANTENIMIENTO" th:if="${pc.disponibilidad.name() != 'MANTENIMIENTO'}">Mantenimiento</option>
+                                </select>
+                                </form>
                             </td>
                         </tr>
                     </tbody>

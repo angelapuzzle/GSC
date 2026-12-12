@@ -14,6 +14,11 @@ import com.gsc.gsc.repository.SalaRepository;
 import com.gsc.gsc.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.gsc.gsc.model.ReservaSala;
+import com.gsc.gsc.model.enums.DisponibilidadSala;
+import com.gsc.gsc.model.enums.EstadoReservaSala;
+import com.gsc.gsc.repository.ReservaSalaRepository;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -32,11 +37,14 @@ public class RoomStatusManager {
 
     private final SalaRepository salaRepository;
 
-    RoomStatusManager(ComputadorRepository computadorRepository, UsuarioRepository usuarioRepository, ReservaComputadorRepository reservaComputadorRepository, SalaRepository salaRepository) {
+    private final ReservaSalaRepository reservaSalaRepository;
+
+    RoomStatusManager(ComputadorRepository computadorRepository, UsuarioRepository usuarioRepository, ReservaComputadorRepository reservaComputadorRepository, SalaRepository salaRepository, ReservaSalaRepository reservaSalaRepository) {
         this.computadorRepository = computadorRepository;
         this.usuarioRepository = usuarioRepository;
         this.reservaComputadorRepository = reservaComputadorRepository;
         this.salaRepository = salaRepository;
+        this.reservaSalaRepository = reservaSalaRepository;
     }
 
     public List<Sala> obtenerTodasLasSalas() {
@@ -47,22 +55,37 @@ public class RoomStatusManager {
         return computadorRepository.findBySalaIdSalaOrderByNumComputadorAsc(idSala);
     }
 
-    public List<Computador> obtenerEquiposSinMantenimiento() {
-        return computadorRepository.findByDisponibilidadNotOrderBySalaIdSalaAscNumComputadorAsc(
-                DisponibilidadComputador.MANTENIMIENTO
-        );
-    }
-
-    public List<Computador> obtenerEquiposDeSalaActual(AppUser user) {
+    public List<Computador> obtenerEquiposDeSalaActualPorEstado(AppUser user, DisponibilidadComputador estado) {
         String idSala = salaRepository.findByResponsable(user)
                 .map(Sala::getIdSala)
                 .orElse("");
 
         if (idSala.isEmpty()) {
-            return obtenerEquiposSinMantenimiento();
+            return computadorRepository.findByDisponibilidadOrderBySalaIdSalaAscNumComputadorAsc(estado);
         }
-        return computadorRepository.findBySalaIdSalaAndDisponibilidadNotOrderByNumComputadorAsc(
-                idSala,
+        return computadorRepository.findBySalaIdSalaAndDisponibilidadOrderByNumComputadorAsc(idSala, estado);
+    }
+    
+    @Transactional
+    public void cambiarEstadoComputador(String idSala, Integer numComputador, DisponibilidadComputador nuevoEstado) {
+        Optional<Computador> pcOpt = computadorRepository.findById(new ComputadorId(idSala, numComputador));
+        if (pcOpt.isPresent()) {
+            Computador pc = pcOpt.get();
+            if (pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO) {
+                Optional<ReservaComputador> reservaOpt = reservaComputadorRepository.findByComputadorAndHoraFinIsNull(pc);
+                if (reservaOpt.isPresent()) {
+                    ReservaComputador reserva = reservaOpt.get();
+                    reserva.setHoraFin(LocalTime.now());
+                    reservaComputadorRepository.save(reserva);
+                }
+            }
+            pc.setDisponibilidad(nuevoEstado);
+            computadorRepository.save(pc);
+        }
+    }
+
+    public List<Computador> obtenerEquiposSinMantenimiento() {
+        return computadorRepository.findByDisponibilidadNotOrderBySalaIdSalaAscNumComputadorAsc(
                 DisponibilidadComputador.MANTENIMIENTO
         );
     }
@@ -84,20 +107,85 @@ public class RoomStatusManager {
         int guionIndex = dto.getEquipoSeleccionado().indexOf("::SEP::");
         String idSala = dto.getEquipoSeleccionado().substring(0, guionIndex);
         Integer numComputador = Integer.parseInt(dto.getEquipoSeleccionado().substring(guionIndex + 7));
+        String documento = normalizarTexto(dto.getDocumento());
 
-        Optional<Usuario> usuarioOpt = usuarioRepository.findById(dto.getDocumento());
         Optional<Computador> pcOpt = computadorRepository.findById(new ComputadorId(idSala, numComputador));
 
-        if (usuarioOpt.isEmpty() || pcOpt.isEmpty()) {
+        if (pcOpt.isEmpty()) {
             return esSalida ? "salida_no_registrada" : "no_admitido";
         }
 
-        Usuario usuario = usuarioOpt.get();
         Computador pc = pcOpt.get();
 
+        LocalDate hoy = LocalDate.now();
+        LocalTime ahora = LocalTime.now();
+
+        Optional<ReservaSala> reservaSalaOpt = reservaSalaRepository
+                .findBySala_IdSalaAndFechaAndHoraInicioLessThanEqualAndHoraFinGreaterThanAndEstadoIn(
+                        idSala, hoy, ahora.plusMinutes(5), ahora,
+                        List.of(EstadoReservaSala.RESERVADA, EstadoReservaSala.EN_CURSO)
+                );
+
         if ("INGRESO".equals(dto.getTipoAccion())) {
-            if (pc.getDisponibilidad() != DisponibilidadComputador.DISPONIBLE 
-                || reservaComputadorRepository.existsByUsuarioAndHoraFinIsNull(usuario)) {
+            if (pc.getDisponibilidad() != DisponibilidadComputador.DISPONIBLE) {
+                return "no_admitido";
+            }
+
+            Optional<Usuario> usuarioOpt = usuarioRepository.findById(documento);
+            if (usuarioOpt.isPresent() && reservaComputadorRepository.existsByUsuarioAndHoraFinIsNull(usuarioOpt.get())) {
+                return "no_admitido";
+            }
+
+            if (reservaSalaOpt.isPresent()) {
+                ReservaSala reservaSala = reservaSalaOpt.get();
+                String serialResponsable = normalizarTexto(reservaSala.getUsuario().getSerialIdentidad());                
+                boolean esElResponsable = serialResponsable.equals(documento);
+                if (reservaSala.getEstado() == EstadoReservaSala.RESERVADA) {
+                    if (ahora.isBefore(reservaSala.getHoraInicio()) || !esElResponsable) {
+                        return "esperando_responsable";
+                    }
+                    reservaSala.setEstado(EstadoReservaSala.EN_CURSO);
+                    reservaSalaRepository.save(reservaSala);
+
+                    Sala sala = reservaSala.getSala();
+                    if (sala.getDisponibilidad() != DisponibilidadSala.MANTENIMIENTO) {
+                        sala.setDisponibilidad(DisponibilidadSala.OCUPADA);
+                        salaRepository.save(sala);
+                    }
+                } else if (reservaSala.getEstado() == EstadoReservaSala.EN_CURSO) {
+                    boolean estaEnLista = false;
+                    for (String serial : reservaSala.getSerialesInvitados()) {
+                        if (normalizarTexto(serial).equals(documento)) {
+                            estaEnLista = true;
+                            break;
+                        }
+                    }
+                    if (!esElResponsable && !estaEnLista) {
+                        return "no_invitado";
+                    }
+                }
+                pc.setDisponibilidad(DisponibilidadComputador.OCUPADO);
+                computadorRepository.save(pc);
+                if (usuarioOpt.isPresent() && !reservaComputadorRepository.existsByUsuarioAndHoraFinIsNull(usuarioOpt.get())) {
+                    ReservaComputador reserva = new ReservaComputador();
+                    reserva.setFecha(hoy);
+                    reserva.setHoraInicio(ahora);
+                    reserva.setHoraFin(null);
+                    reserva.setUsuario(usuarioOpt.get());
+                    reserva.setComputador(pc);
+                    reservaComputadorRepository.save(reserva);
+                }
+
+                return "bienvenido";
+            }
+
+            if (usuarioOpt.isEmpty()) {
+                return "no_admitido";
+            }
+
+            Usuario usuario = usuarioOpt.get();
+            
+            if (!Boolean.TRUE.equals(usuario.getActivo())) {
                 return "no_admitido";
             }
 
@@ -105,8 +193,8 @@ public class RoomStatusManager {
             computadorRepository.save(pc);
 
             ReservaComputador reserva = new ReservaComputador();
-            reserva.setFecha(LocalDate.now());
-            reserva.setHoraInicio(LocalTime.now());
+            reserva.setFecha(hoy);
+            reserva.setHoraInicio(ahora);
             reserva.setHoraFin(null);
             reserva.setUsuario(usuario);
             reserva.setComputador(pc);
@@ -115,6 +203,19 @@ public class RoomStatusManager {
             return "bienvenido";
         } 
         else if (esSalida) {
+
+            Optional<Usuario> usuarioOpt = usuarioRepository.findById(documento);
+            if (usuarioOpt.isEmpty()) {
+                if (reservaSalaOpt.isPresent() && pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO) {
+                    pc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
+                    computadorRepository.save(pc);
+                    return "salida_registrada";
+                }
+                return "salida_no_registrada";
+            }
+
+            Usuario usuario = usuarioOpt.get();
+
             Optional<ReservaComputador> reservaActivaOpt = 
                 reservaComputadorRepository.findByUsuarioAndComputadorAndHoraFinIsNull(usuario, pc);
 
@@ -123,15 +224,97 @@ public class RoomStatusManager {
             }
 
             ReservaComputador reserva = reservaActivaOpt.get();
-            reserva.setHoraFin(LocalTime.now());
+            reserva.setHoraFin(ahora);
             reservaComputadorRepository.save(reserva);
 
             pc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
             computadorRepository.save(pc);
 
+            if (reservaSalaOpt.isPresent()) {
+                ReservaSala reservaSala = reservaSalaOpt.get();
+                String serialResponsable = normalizarTexto(reservaSala.getUsuario().getSerialIdentidad());
+                if (serialResponsable.equals(documento)) {
+                    reservaSala.setEstado(EstadoReservaSala.FINALIZADA);
+                    reservaSalaRepository.save(reservaSala);
+
+                    Sala sala = reservaSala.getSala();
+                    if (sala.getDisponibilidad() == DisponibilidadSala.OCUPADA) {
+                        sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
+                        salaRepository.save(sala);
+                    }
+
+                    liberarComputadoresOcupadosDeSala(sala.getIdSala(), LocalTime.now());
+                }
+            }
+            
+
             return "salida_registrada";
         }
 
         return "no_admitido";
+    }
+    @Scheduled(fixedRate = 60000)
+    @Transactional
+    public void actualizarEstadoReservasPorTiempo() {
+        LocalDate hoy = LocalDate.now();
+        LocalTime ahora = LocalTime.now();
+
+        List<ReservaSala> proximasAIniciar = reservaSalaRepository
+                .findByFechaAndHoraInicioLessThanEqualAndHoraFinGreaterThanAndEstado(
+                        hoy,
+                        ahora.plusMinutes(5),
+                        ahora,
+                        EstadoReservaSala.RESERVADA
+                );
+
+        for (ReservaSala r : proximasAIniciar) {
+            Sala sala = r.getSala();
+            if (sala.getDisponibilidad() != DisponibilidadSala.MANTENIMIENTO && sala.getDisponibilidad() != DisponibilidadSala.OCUPADA) {
+                sala.setDisponibilidad(DisponibilidadSala.OCUPADA);
+                salaRepository.save(sala);
+            }
+            liberarComputadoresOcupadosDeSala(sala.getIdSala(), ahora); 
+        }
+
+        List<ReservaSala> terminadas = reservaSalaRepository
+                .findByFechaAndHoraFinLessThanEqualAndEstadoIn(
+                        hoy,
+                        ahora,
+                        List.of(EstadoReservaSala.RESERVADA, EstadoReservaSala.EN_CURSO)
+                );
+
+        for (ReservaSala r : terminadas) {
+            r.setEstado(EstadoReservaSala.FINALIZADA);
+            reservaSalaRepository.save(r);
+
+            Sala sala = r.getSala();
+            if (sala.getDisponibilidad() == DisponibilidadSala.OCUPADA) {
+                sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
+                salaRepository.save(sala);
+            }
+            liberarComputadoresOcupadosDeSala(sala.getIdSala(), ahora);
+        }
+    }
+
+    private void liberarComputadoresOcupadosDeSala(String idSala, LocalTime ahora) {
+        List<Computador> equiposOcupados = computadorRepository
+                .findBySalaIdSalaAndDisponibilidadOrderByNumComputadorAsc(
+                        idSala,
+                        DisponibilidadComputador.OCUPADO
+                );
+
+        for (Computador pc : equiposOcupados) {
+            Optional<ReservaComputador> reservaPcOpt = reservaComputadorRepository.findByComputadorAndHoraFinIsNull(pc);
+            if (reservaPcOpt.isPresent()) {
+                ReservaComputador reservaPc = reservaPcOpt.get();
+                reservaPc.setHoraFin(ahora);
+                reservaComputadorRepository.save(reservaPc);
+            }
+            pc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
+            computadorRepository.save(pc);
+        }
+    }
+    private String normalizarTexto(String texto) {
+        return texto == null ? "" : texto.replaceAll("\\s+", "").toUpperCase();
     }
 }

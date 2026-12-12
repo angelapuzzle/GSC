@@ -81,9 +81,9 @@
             <form th:action="@{/sala/registrar}" method="post">
                 <div class="campo-grupo">
                     <label>¿Qué vas a hacer?</label>
-                    <select name="tipoAccion" required>
-                        <option value="INGRESO">Ingresar a la sala</option>
-                        <option value="SALIDA">Salir de la sala</option>
+                    <select name="tipoAccion" required onchange="window.location.href='/sala/registro?tipoAccion=' + this.value">
+                        <option value="INGRESO" th:selected="${tipoAccionActual == 'INGRESO'}">Ingresar a la sala</option>
+                        <option value="SALIDA" th:selected="${tipoAccionActual == 'SALIDA'}">Salir de la sala</option>
                     </select>
                 </div>
 
@@ -93,7 +93,7 @@
                 </div>
 
                 <div class="campo-grupo">
-                    <label>¿Dónde te quieres sentar?</label>
+                    <label th:text="${tipoAccionActual == 'SALIDA' ? '¿De qué puesto vas a salir?' : '¿Dónde te quieres sentar?'}"></label>
                     <select name="equipoSeleccionado" required>
                         <option value="" disabled selected>-- Elige un puesto --</option>
                         <option th:each="pc : ${equiposHabilitados}"
@@ -124,6 +124,15 @@
             <div class="msg-resultado msg-error" th:if="${resultado == 'salida_no_registrada'}">
                 <h3>Salida No Registrada</h3>
                 <p>No tienes una sesión activa.</p>
+            </div>
+                        <div class="msg-resultado msg-error" th:if="${resultado == 'esperando_responsable'}">
+                <h3>Reserva Pendiente de Inicio</h3>
+                <p>La sala tiene una reserva programada. Debe ingresar primero el docente o administrativo a cargo para habilitarla.</p>
+            </div>
+
+            <div class="msg-resultado msg-error" th:if="${resultado == 'no_invitado'}">
+                <h3>Acceso Denegado</h3>
+                <p>La sala está reservada en este horario y tu serial de identidad no aparece en la lista de invitados.</p>
             </div>
         </div>
     </div>
