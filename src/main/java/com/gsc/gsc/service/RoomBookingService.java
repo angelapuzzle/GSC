@@ -55,6 +55,7 @@ public class RoomBookingService {
         validarReservaEntrante(dto);
         ReservaSala nuevaReserva = convertirDtoAEntidad(dto);
         return roomBookingRepository.save(nuevaReserva);
+        
     }
 
     // =========================================================================
@@ -144,6 +145,9 @@ public class RoomBookingService {
         String idSalaLimpio = dto.getIdSala().trim();
         String serialLimpio = dto.getSerialIdentidad().trim();
 
+        if (estaCancelada(dto.getIdReserva())) {
+            throw new IllegalStateException("La reserva #" + dto.getIdReserva() + " está cancelada y no puede modificarse.");
+        }
         if (!existeSala(idSalaLimpio)) {
             throw new ResourceNotFoundException("No existe ninguna sala registrada con el ID: " + dto.getIdSala());
         }
@@ -282,5 +286,22 @@ public class RoomBookingService {
             }
         }
         return false;
+    }
+    public boolean estaCancelada(Long idReserva) {
+        if (idReserva == null) {
+            return false;
+        }
+
+        return roomBookingRepository.findById(idReserva)
+                .map(reserva -> reserva.getEstado() == EstadoReservaSala.CANCELADA)
+                .orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoomBookingDto> listarReservasActivas() {
+        return roomBookingRepository.findAll().stream()
+                .filter(reserva -> reserva.getEstado() != EstadoReservaSala.CANCELADA)
+                .map(this::convertirEntidadADto)
+                .toList();
     }
 }

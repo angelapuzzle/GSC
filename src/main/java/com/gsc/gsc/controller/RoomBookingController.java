@@ -1,12 +1,17 @@
 package com.gsc.gsc.controller;
 
+import java.util.List;
 import com.gsc.gsc.dto.RoomBookingDto;
+import com.gsc.gsc.exception.InvalidUserStateException;
+import com.gsc.gsc.exception.ResourceNotFoundException;
 import com.gsc.gsc.service.RoomBookingService;
+import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,39 +27,47 @@ public class RoomBookingController {
 
     private final RoomBookingService roomBookingService;
 
-    // Spring inyecta automáticamente tu RoomBookingService aquí
     public RoomBookingController(RoomBookingService roomBookingService) {
         this.roomBookingService = roomBookingService;
     }
 
-    // 1. Muestra la pantalla con un DTO vacío listo para llenar
     @GetMapping
     public String mostrarFormulario(Model model) {
-        model.addAttribute("reservaDto", new RoomBookingDto());
+        if (!model.containsAttribute("reservaDto")) {
+            model.addAttribute("reservaDto", new RoomBookingDto());
+        }
         return "views/RoomBookingGUI";
     }
 
-    // 2. Recibe el formulario al pulsar "Crear reserva" y llama al servicio
     @PostMapping
-    public String crearReserva(@ModelAttribute("reservaDto") RoomBookingDto reservaDto,
+    public String crearReserva(@Valid @ModelAttribute("reservaDto") RoomBookingDto reservaDto,
+                               BindingResult bindingResult,
                                RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            String mensaje = bindingResult.getFieldErrors().get(0).getDefaultMessage();
+            redirectAttributes.addFlashAttribute("mensajeError", mensaje);
+            redirectAttributes.addFlashAttribute("reservaDto", reservaDto);
+            return "redirect:/sala/reservas";
+        }
+
         try {
             roomBookingService.registrarReserva(reservaDto);
             redirectAttributes.addFlashAttribute("mensajeExito", "Reserva registrada correctamente.");
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            // Atrapa tus mensajes personalizados (horario, sobrelapamiento, campos vacíos)
+        } catch (IllegalArgumentException | IllegalStateException |
+                 ResourceNotFoundException | InvalidUserStateException e) {
             redirectAttributes.addFlashAttribute("mensajeError", e.getMessage());
+            redirectAttributes.addFlashAttribute("reservaDto", reservaDto);
         } catch (DataIntegrityViolationException e) {
-            // Atrapa errores si el ID de sala o usuario no existe en PostgreSQL
             redirectAttributes.addFlashAttribute("mensajeError", "El ID de la sala o del usuario no existe en la base de datos.");
+            redirectAttributes.addFlashAttribute("reservaDto", reservaDto);
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("mensajeError", "Ocurrió un error inesperado al guardar la reserva.");
+            redirectAttributes.addFlashAttribute("reservaDto", reservaDto);
         }
 
         return "redirect:/sala/reservas";
     }
-    
-    // READ: Devuelve el RoomBookingDto en JSON para llenar el modal
+
     @GetMapping("/buscar/{id}")
     @ResponseBody
     public ResponseEntity<?> buscarReserva(@PathVariable("id") Long id) {
@@ -63,7 +76,7 @@ public class RoomBookingController {
             filtro.setIdReserva(id);
             RoomBookingDto resultado = roomBookingService.buscarReserva(filtro);
             return ResponseEntity.ok(resultado);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | ResourceNotFoundException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -71,15 +84,22 @@ public class RoomBookingController {
         }
     }
 
-    // UPDATE: Recibe el RoomBookingDto completo (con idReserva desde el input readonly)
     @PostMapping("/editar")
-    public String editarReserva(@ModelAttribute RoomBookingDto reservaDto,
+    public String editarReserva(@Valid @ModelAttribute("reservaDto") RoomBookingDto reservaDto,
+                                BindingResult bindingResult,
                                 RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            String mensaje = bindingResult.getFieldErrors().get(0).getDefaultMessage();
+            redirectAttributes.addFlashAttribute("mensajeError", mensaje);
+            return "redirect:/sala/reservas";
+        }
+
         try {
             roomBookingService.actualizarReserva(reservaDto);
             redirectAttributes.addFlashAttribute("mensajeExito",
                     "Reserva #" + reservaDto.getIdReserva() + " actualizada correctamente.");
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (IllegalArgumentException | IllegalStateException |
+                 ResourceNotFoundException | InvalidUserStateException e) {
             redirectAttributes.addFlashAttribute("mensajeError", e.getMessage());
         } catch (DataIntegrityViolationException e) {
             redirectAttributes.addFlashAttribute("mensajeError",
@@ -91,7 +111,6 @@ public class RoomBookingController {
         return "redirect:/sala/reservas";
     }
 
-    // CANCELAR: Recibe únicamente el idReserva desde el input oculto
     @PostMapping("/eliminar")
     public String cancelarReserva(@RequestParam("idReserva") Long idReserva,
                                   RedirectAttributes redirectAttributes) {
@@ -99,12 +118,18 @@ public class RoomBookingController {
             roomBookingService.cancelarReserva(idReserva);
             redirectAttributes.addFlashAttribute("mensajeExito",
                     "Reserva #" + idReserva + " cancelada correctamente.");
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException | ResourceNotFoundException e) {
             redirectAttributes.addFlashAttribute("mensajeError", e.getMessage());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("mensajeError",
                     "Ocurrió un error inesperado al cancelar la reserva.");
         }
         return "redirect:/sala/reservas";
+    }
+
+    @GetMapping("/listar")
+    @ResponseBody
+    public ResponseEntity<List<RoomBookingDto>> listarReservas() {
+        return ResponseEntity.ok(roomBookingService.listarReservasActivas());
     }
 }
