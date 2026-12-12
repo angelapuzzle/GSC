@@ -165,8 +165,8 @@
                 <input type="date" id="fecha" name="fecha" th:value="${param.fecha}">
             </div>
             <div class="campo-filtro" style="max-width: 180px;">
-                <label for="puesto">Sala:</label>
-                <input type="number" id="sala" name="sala" th:value="${param.sala}" placeholder="Ej: Sala-1">
+                <label for="sala">Sala:</label>
+                <input type="text" id="sala" name="sala" th:value="${param.sala}" placeholder="Ej: SALA-1">
             </div>
             <div class="campo-filtro" style="max-width: 180px;">
                 <label for="puesto">N° Computador:</label>
@@ -204,5 +204,22 @@
                         <td th:text="${reg.computador.sala.idSala}">SALA-1</td>
                         <td th:text="'PC-' + ${reg.computador.numComputador}">PC-4</td>
                         <td th:text="${reg.fecha}">2026-11-16</td>
-                        <td th:text="${reg.horaInicio}">08:15:00</td>
-                        <td th:text="${reg.horaFin != null ? reg.horaFin : '--:--'}">10:00:0
+                        <td th:text="${#temporals.format(reg.horaInicio, 'HH:mm:ss')}">08:15:00</td>
+                        <td th:text="${reg.horaFin != null ? #temporals.format(reg.horaFin, 'HH:mm:ss') : '--:--:--'}">10:00:00</td>
+                        <td th:text="${reg.comentarios != null and !#strings.isEmpty(reg.comentarios) ? reg.comentarios : 'Sin comentarios'}">Sin comentarios</td>
+                        <td>
+                            <span th:if="${reg.horaFin == null}" class="badge-estado estado-activo">En curso</span>
+                            <span th:if="${reg.horaFin != null}" class="badge-estado estado-finalizado">Finalizado</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sin-registros" th:if="${historial == null or #lists.isEmpty(historial)}">
+            <p style="margin: 0; font-size: 16px; font-weight: 500;">No se encontraron registros en el historial con los criterios seleccionados.</p>
+        </div>
+    </div>
+
+</body>
+</html>

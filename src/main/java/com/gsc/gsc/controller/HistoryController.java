@@ -2,7 +2,6 @@ package com.gsc.gsc.controller;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,7 +24,7 @@ public class HistoryController {
         this.historyRegistryService = historyRegistryService;
     }
 
-    @PreAuthorize ("hasRole('ADMIN') or hasRole('MONITOR')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MONITOR')")
     @GetMapping
     public String verHistorial(
             @RequestParam(required = false) String documento,
@@ -34,41 +33,8 @@ public class HistoryController {
             @RequestParam(required = false) Integer puesto,
             Model model) {
 
-        List<ReservaComputador> historial = historyRegistryService.obtenerHistorial(fecha);
-
-        if (historial != null) {
-            if (documento != null && !documento.isBlank()) {
-                String busqueda = documento.trim().toLowerCase();
-                historial = historial.stream()
-                        .filter(reg -> reg.getUsuario() != null && (
-                                (reg.getUsuario().getSerialIdentidad() != null &&
-                                 reg.getUsuario().getSerialIdentidad().toLowerCase().contains(busqueda)) ||
-                                (reg.getUsuario().getNombreCompleto() != null &&
-                                 reg.getUsuario().getNombreCompleto().toLowerCase().contains(busqueda))
-                        ))
-                        .collect(Collectors.toList());
-            }
-
-            if (fecha != null && !fecha.toString().isBlank()) {
-                historial = historial.stream()
-                        .filter(reg -> fecha.equals(reg.getFecha()))
-                        .collect(Collectors.toList());
-            }
-
-            if (sala != null && !sala.isBlank()) {
-                historial = historial.stream()
-                        .filter(reg -> reg.getComputador().getSala() != null &&
-                                reg.getComputador().getSala().getIdSala().contains(sala))
-                        .collect(Collectors.toList());
-            }
-
-            if (puesto != null) {
-                historial = historial.stream()
-                        .filter(reg -> reg.getComputador() != null &&
-                                puesto.equals(reg.getComputador().getNumComputador()))
-                        .collect(Collectors.toList());
-            }
-        }
+        List<ReservaComputador> historial = historyRegistryService.obtenerHistorialFiltrado(
+                documento, fecha, sala, puesto);
 
         model.addAttribute("historial", historial);
         return "views/HistoryViewerGUI";

@@ -3,8 +3,9 @@ package com.gsc.gsc.service;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
+
 import com.gsc.gsc.model.ReservaComputador;
 import com.gsc.gsc.repository.ReservaComputadorRepository;
 
@@ -18,13 +19,17 @@ public class HistoryRegistryService {
     }
 
     public List<ReservaComputador> obtenerHistorial(LocalDate fecha) {
-        List<ReservaComputador> reservas = reservaComputadorRepository.findAll();
-        if (fecha != null) {
-            return reservas.stream()
-                    .filter(r -> fecha.equals(r.getFecha()))
-                    .collect(Collectors.toList());
-        }
-        return reservas;
+        return reservaComputadorRepository.filtrarHistorial(null, fecha, null, null);
+    }
+
+    public List<ReservaComputador> obtenerHistorialFiltrado(
+            String documento,
+            LocalDate fecha,
+            String sala,
+            Integer puesto) {
+        String docLimpio = (documento != null && !documento.isBlank()) ? documento.trim() : null;
+        String salaLimpia = (sala != null && !sala.isBlank()) ? sala.trim() : null;
+        return reservaComputadorRepository.filtrarHistorial(docLimpio, fecha, salaLimpia, puesto);
     }
 
     public Optional<ReservaComputador> obtenerPorId(Long idReserva) {

@@ -3,6 +3,7 @@ package com.gsc.gsc.model;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "reserva_computador")
@@ -57,7 +58,7 @@ public class ReservaComputador {
     }
 
     public void setHoraInicio(LocalTime horaInicio) {
-        this.horaInicio = horaInicio;
+        this.horaInicio = (horaInicio != null) ? horaInicio.truncatedTo(ChronoUnit.SECONDS) : null;
     }
 
     public LocalTime getHoraFin() {
@@ -65,7 +66,7 @@ public class ReservaComputador {
     }
 
     public void setHoraFin(LocalTime horaFin) {
-        this.horaFin = horaFin;
+        this.horaFin = (horaFin != null) ? horaFin.truncatedTo(ChronoUnit.SECONDS) : null;
     }
 
     public String getComentarios() {
