@@ -125,6 +125,15 @@
                 <h3>Salida No Registrada</h3>
                 <p>No tienes una sesión activa.</p>
             </div>
+                        <div class="msg-resultado msg-error" th:if="${resultado == 'esperando_responsable'}">
+                <h3>Reserva Pendiente de Inicio</h3>
+                <p>La sala tiene una reserva programada. Debe ingresar primero el docente o administrativo a cargo para habilitarla.</p>
+            </div>
+
+            <div class="msg-resultado msg-error" th:if="${resultado == 'no_invitado'}">
+                <h3>Acceso Denegado</h3>
+                <p>La sala está reservada en este horario y tu serial de identidad no aparece en la lista de invitados.</p>
+            </div>
         </div>
     </div>
 
