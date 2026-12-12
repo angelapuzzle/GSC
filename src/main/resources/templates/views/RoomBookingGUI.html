@@ -4,86 +4,400 @@
 <head th:replace="~{fragments/head :: head('Reserva de Salas - GSC')}"></head>
 
 <style>
+    :root {
+        --bg-canvas: #f3f5f0;
+        --bg-surface: #ffffff;
+        --bg-muted: #eef1eb;
+        --bg-readonly: #e6e9e3;
+        --text-primary: #242922;
+        --text-secondary: #5a6257;
+        --text-muted: #7c8579;
+        --brand-olive: #5d7323;
+        --brand-olive-hover: #4b5e1b;
+        --brand-olive-soft: #eef3e3;
+        --border-subtle: #e2e6de;
+        --border-input: #cfd5ca;
+        --success-bg: #dcfce7;
+        --success-text: #15803d;
+        --success-border: #bbf7d0;
+        --danger-bg: #ffedd5;
+        --danger-text: #c2410c;
+        --danger-border: #fed7aa;
+        --radius-card: 14px;
+        --radius-input: 8px;
+        --shadow-card: 0 6px 20px rgba(36, 41, 34, 0.06);
+        --shadow-modal: 0 14px 34px rgba(36, 41, 34, 0.16);
+    }
+
     body {
         margin: 0;
         padding: 0;
-        font-family: Arial, sans-serif;
-        background-color: #f4f6f9;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
     }
 
-    .form-wrapper {
+    .page-container {
+        width: 100%;
+        max-width: 1760px;
+        min-height: calc(100vh - 76px);
+        margin: 0 auto;
+        padding: 16px 28px 24px;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        padding: 30px 15px;
     }
 
     .top-actions-bar {
-        width: 100%;
-        max-width: 536px;
         display: flex;
-        justify-content: flex-end;
-        margin-bottom: 14px;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 12px;
+        flex-shrink: 0;
     }
 
-    .booking-card {
-        background: #ffffff;
-        padding: 28px;
-        border-radius: 6px;
+    .page-title {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--brand-olive);
+        letter-spacing: -0.01em;
+    }
+
+    .action-buttons-group {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn-action {
+        background-color: var(--bg-surface);
+        color: var(--brand-olive);
+        border: 1px solid var(--border-input);
+        padding: 9px 16px;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: var(--radius-input);
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(36, 41, 34, 0.05);
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-action:hover {
+        background-color: var(--brand-olive);
+        border-color: var(--brand-olive);
+        color: #ffffff;
+    }
+
+    .btn-action.primary {
+        background-color: var(--brand-olive);
+        border-color: var(--brand-olive);
+        color: #ffffff;
+    }
+
+    .btn-action.primary:hover {
+        background-color: var(--brand-olive-hover);
+        border-color: var(--brand-olive-hover);
+    }
+
+    .alert-success {
+        background-color: var(--success-bg);
+        color: var(--success-text);
+        padding: 10px 14px;
+        border-radius: var(--radius-input);
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 14px;
+        border: 1px solid var(--success-border);
+    }
+
+    .alert-error {
+        background-color: var(--danger-bg);
+        color: var(--danger-text);
+        padding: 10px 14px;
+        border-radius: var(--radius-input);
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 14px;
+        border: 1px solid var(--danger-border);
+    }
+
+    /* Calendario */
+    .calendar-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+        padding: 16px 20px 18px;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 680px;
+    }
+
+    .calendar-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+        background: var(--bg-muted);
+        padding: 10px 14px;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-input);
+    }
+
+    .calendar-range-label {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-primary);
+        text-transform: capitalize;
+    }
+
+    .btn-group {
+        display: inline-flex;
+        gap: 6px;
+    }
+
+    .btn-group button {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-input);
+        color: var(--text-primary);
+        padding: 6px 13px;
+        cursor: pointer;
+        border-radius: var(--radius-input);
+        font-size: 13px;
+        font-weight: 600;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-group button:hover {
+        background-color: var(--brand-olive-soft);
+        border-color: var(--brand-olive);
+        color: var(--brand-olive);
+    }
+
+    .btn-group button.active {
+        background-color: var(--brand-olive);
+        color: #ffffff;
+        border-color: var(--brand-olive);
+    }
+
+    /* Vista semanal */
+    .week-table-container {
+        flex: 1;
+        overflow: auto;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-input);
+        background: var(--bg-surface);
+    }
+
+    .week-table {
         width: 100%;
-        max-width: 480px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        border-top: 4px solid #681827;
+        min-width: 760px;
+        border-collapse: collapse;
+        table-layout: fixed;
     }
 
-    .booking-card h2 {
-        margin-top: 0;
-        margin-bottom: 20px;
-        color: #333;
-        font-size: 20px;
-        border-bottom: 1px solid #dee2e6;
-        padding-bottom: 10px;
+    .week-table th,
+    .week-table td {
+        border: 1px solid var(--border-subtle);
+        text-align: center;
+        position: relative;
+        font-size: 13px;
+        box-sizing: border-box;
     }
 
+    .week-table tbody tr {
+        height: 66px;
+    }
+
+    .week-table th {
+        background-color: var(--bg-muted);
+        color: var(--text-primary);
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        padding: 10px 6px;
+        font-weight: 700;
+    }
+
+    .week-table td.time-col {
+        width: 88px;
+        background-color: #fafbf9;
+        font-weight: 700;
+        color: var(--text-secondary);
+        font-size: 12px;
+    }
+
+    .week-cell {
+        cursor: pointer;
+        padding: 0 !important;
+        vertical-align: top;
+        transition: background-color 0.12s ease;
+    }
+
+    .week-cell:hover {
+        background-color: var(--brand-olive-soft);
+    }
+
+    .reservation-block {
+        position: absolute;
+        left: 3px;
+        right: 3px;
+        background-color: var(--brand-olive);
+        color: #ffffff;
+        padding: 4px 7px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(36, 41, 34, 0.14);
+        z-index: 5;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        box-sizing: border-box;
+    }
+
+    .reservation-block.cancelada {
+        background-color: var(--bg-readonly);
+        color: var(--text-secondary);
+        border: 1px dashed var(--border-input);
+        text-decoration: line-through;
+    }
+
+    /* Vista mensual */
+    .month-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        grid-template-rows: auto repeat(6, minmax(105px, 1fr));
+        flex: 1;
+        border-left: 1px solid var(--border-subtle);
+        border-top: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        border-radius: var(--radius-input);
+        overflow: hidden;
+    }
+
+    .month-header-cell {
+        background: var(--bg-muted);
+        color: var(--text-primary);
+        text-align: center;
+        padding: 9px 4px;
+        font-weight: 700;
+        border-right: 1px solid var(--border-subtle);
+        border-bottom: 1px solid var(--border-subtle);
+        font-size: 13px;
+    }
+
+    .month-day-cell {
+        background: var(--bg-surface);
+        border-right: 1px solid var(--border-subtle);
+        border-bottom: 1px solid var(--border-subtle);
+        padding: 8px 10px;
+        min-height: 0;
+        cursor: pointer;
+        position: relative;
+        overflow-y: auto;
+        transition: background-color 0.12s ease;
+    }
+
+    .month-day-cell.other-month {
+        background-color: #fafbf9;
+        color: var(--text-muted);
+    }
+
+    .month-day-cell:hover {
+        background-color: var(--brand-olive-soft);
+    }
+
+    .day-number {
+        text-align: right;
+        color: var(--brand-olive);
+        font-weight: 700;
+        font-size: 13px;
+        margin-bottom: 4px;
+    }
+
+    .month-day-cell.other-month .day-number {
+        color: var(--text-muted);
+    }
+
+    .month-pill {
+        background-color: var(--brand-olive);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 5px;
+        margin-top: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .month-pill.cancelada {
+        background-color: var(--bg-readonly);
+        color: var(--text-secondary);
+        text-decoration: line-through;
+    }
+
+    /* Formularios y Modales */
     .form-group {
-        margin-bottom: 14px;
+        margin-bottom: 15px;
     }
 
     .form-group label {
         display: block;
         font-size: 13px;
-        font-weight: bold;
-        margin-bottom: 5px;
-        color: #444;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: var(--text-primary);
     }
 
     .form-group input,
     .form-group textarea {
         width: 100%;
-        padding: 8px 10px;
+        padding: 9px 12px;
         box-sizing: border-box;
-        border: 1px solid #ccc;
-        border-radius: 4px;
+        border: 1px solid var(--border-input);
+        border-radius: var(--radius-input);
         font-size: 14px;
         font-family: inherit;
+        color: var(--text-primary);
+        background-color: var(--bg-surface);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .form-group input::placeholder,
+    .form-group textarea::placeholder {
+        color: var(--text-muted);
     }
 
     .form-group input:focus,
     .form-group textarea:focus {
         outline: none;
-        border-color: #681827;
+        border-color: var(--brand-olive);
+        box-shadow: 0 0 0 3px rgba(93, 115, 35, 0.14);
     }
 
     .form-group input[readonly] {
-        background-color: #e9ecef;
-        color: #495057;
+        background-color: var(--bg-readonly);
+        color: var(--text-secondary);
+        border-color: var(--border-subtle);
         cursor: not-allowed;
-        font-weight: bold;
+        font-weight: 600;
     }
 
     .form-row {
         display: flex;
-        gap: 12px;
+        gap: 14px;
     }
 
     .form-row .form-group {
@@ -103,102 +417,70 @@
 
     .btn-preview {
         flex: 1;
-        background-color: #ffffff;
-        color: #681827;
-        border: 1px solid #681827;
-        padding: 10px 12px;
+        background-color: var(--bg-muted);
+        color: var(--text-primary);
+        border: 1px solid var(--border-input);
+        padding: 10px 14px;
         font-size: 14px;
-        font-weight: bold;
-        border-radius: 4px;
+        font-weight: 600;
+        border-radius: var(--radius-input);
         cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .btn-preview:hover {
-        background-color: #f9f2f4;
-    }
-
-    .alert-success {
-        background-color: #e6f4ea;
-        color: #137333;
-        padding: 10px 12px;
-        border-radius: 4px;
-        font-size: 13px;
-        margin-bottom: 15px;
-        border: 1px solid #ceead6;
-    }
-
-    .alert-error {
-        background-color: #fce8e6;
-        color: #d93025;
-        padding: 10px 12px;
-        border-radius: 4px;
-        font-size: 13px;
-        margin-bottom: 15px;
-        border: 1px solid #fad2cf;
+        background-color: var(--brand-olive-soft);
+        border-color: var(--brand-olive);
+        color: var(--brand-olive);
     }
 
     .btn-submit {
         width: 100%;
-        background-color: #681827;
+        background-color: var(--brand-olive);
         color: #ffffff;
         border: none;
-        padding: 10px 16px;
-        font-size: 15px;
-        font-weight: bold;
-        border-radius: 4px;
+        padding: 11px 16px;
+        font-size: 14px;
+        font-weight: 700;
+        border-radius: var(--radius-input);
         cursor: pointer;
         margin-top: 8px;
+        transition: background-color 0.15s ease;
     }
 
     .btn-submit:hover {
-        background-color: #50121e;
+        background-color: var(--brand-olive-hover);
     }
 
     .btn-delete {
         width: 100%;
-        background-color: #ffffff;
-        color: #c5221f;
-        border: 1px solid #c5221f;
+        background-color: var(--danger-bg);
+        color: var(--danger-text);
+        border: 1px solid var(--danger-border);
         padding: 10px 16px;
         font-size: 14px;
-        font-weight: bold;
-        border-radius: 4px;
+        font-weight: 700;
+        border-radius: var(--radius-input);
         cursor: pointer;
         margin-top: 10px;
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .btn-delete:hover {
-        background-color: #c5221f;
+        background-color: var(--danger-text);
+        border-color: var(--danger-text);
         color: #ffffff;
     }
 
-    .btn-open-manage {
-        background-color: #ffffff;
-        color: #681827;
-        border: 1px solid #681827;
-        padding: 9px 16px;
-        font-size: 14px;
-        font-weight: bold;
-        border-radius: 4px;
-        cursor: pointer;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-    }
-
-    .btn-open-manage:hover {
-        background-color: #681827;
-        color: #ffffff;
-    }
-
-    /* Estilos del Modal */
     .modal-overlay {
         display: none;
         position: fixed;
         inset: 0;
-        background-color: rgba(0, 0, 0, 0.5);
+        background-color: rgba(36, 41, 34, 0.45);
         z-index: 1000;
         justify-content: center;
         align-items: flex-start;
-        padding: 40px 15px;
+        padding: 36px 16px;
         overflow-y: auto;
     }
 
@@ -207,13 +489,14 @@
     }
 
     .modal-card {
-        background: #ffffff;
-        padding: 28px;
-        border-radius: 6px;
+        background: var(--bg-surface);
+        padding: 28px 30px;
+        border-radius: var(--radius-card);
         width: 100%;
-        max-width: 480px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-        border-top: 4px solid #681827;
+        max-width: 520px;
+        box-sizing: border-box;
+        box-shadow: var(--shadow-modal);
+        border: 1px solid var(--border-subtle);
         position: relative;
     }
 
@@ -221,40 +504,70 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        border-bottom: 1px solid #dee2e6;
-        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 12px;
         margin-bottom: 18px;
     }
 
     .modal-header h2 {
         margin: 0;
-        color: #333;
+        color: var(--brand-olive);
         font-size: 20px;
+        font-weight: 700;
     }
 
     .modal-close {
-        background: none;
+        background: var(--bg-muted);
         border: none;
-        font-size: 22px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 20px;
         font-weight: bold;
-        color: #666;
+        color: var(--text-secondary);
         cursor: pointer;
         line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .modal-close:hover {
-        color: #681827;
+        background-color: var(--brand-olive-soft);
+        color: var(--brand-olive);
     }
 
     .manage-form-section {
         display: none;
         margin-top: 20px;
         padding-top: 18px;
-        border-top: 1px dashed #ccc;
+        border-top: 1px dashed var(--border-input);
     }
 
     .manage-form-section.visible {
         display: block;
+    }
+
+    @media (max-width: 560px) {
+        .page-container {
+            padding: 14px 12px 28px;
+        }
+
+        .booking-card,
+        .modal-card {
+            padding: 22px 18px;
+        }
+
+        .form-row,
+        .search-actions-row {
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .search-actions-row {
+            gap: 10px;
+        }
     }
 </style>
 
@@ -262,21 +575,53 @@
 
     <header th:replace="~{fragments/header :: admin-header}"></header>
 
-    <div class="form-wrapper">
+    <div class="page-container">
 
-        <!-- Botón externo para abrir el modal de Consulta / Edición / Borrado -->
         <div class="top-actions-bar">
-            <button type="button" class="btn-open-manage" onclick="abrirModalGestion()">
-                Gestionar Reserva por ID
-            </button>
+            <h1 class="page-title">Calendario de Reservas de Salas</h1>
+            <div class="action-buttons-group">
+                <button type="button" class="btn-action primary" onclick="abrirModalCrear()">
+                    Crear Reserva
+                </button>
+                <button type="button" class="btn-action" onclick="abrirModalGestion()">
+                    Gestionar Reserva por ID
+                </button>
+            </div>
         </div>
 
-        <!-- Tarjeta exclusiva de creación (CREATE) -->
-        <div class="booking-card">
-            <h2>Registrar Reserva de Sala</h2>
+        <div th:if="${mensajeExito}" th:text="${mensajeExito}" class="alert-success"></div>
+        <div th:if="${mensajeError}" th:text="${mensajeError}" class="alert-error"></div>
 
-            <div th:if="${mensajeExito}" th:text="${mensajeExito}" class="alert-success"></div>
-            <div th:if="${mensajeError}" th:text="${mensajeError}" class="alert-error"></div>
+        <!-- CALENDARIO (SEMANA / MES) SIN ARRASTRE DE BLOQUES -->
+        <div class="calendar-card">
+            <div class="calendar-toolbar">
+                <div class="btn-group">
+                    <button type="button" onclick="navegarPeriodo(-1)">&lt; Anterior</button>
+                    <button type="button" onclick="irHoy()">Hoy</button>
+                    <button type="button" onclick="navegarPeriodo(1)">Siguiente &gt;</button>
+                </div>
+
+                <div id="calendar-range-label" class="calendar-range-label"></div>
+
+                <div class="btn-group">
+                    <button type="button" id="btn-view-week" class="active" onclick="cambiarVista('week')">Semana</button>
+                    <button type="button" id="btn-view-month" onclick="cambiarVista('month')">Mes</button>
+                </div>
+            </div>
+
+            <div id="calendar-body-container" class="week-table-container"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL CREAR RESERVA (NO CIERRA AL CLICAR FUERA)                      -->
+    <!-- ===================================================================== -->
+    <div id="modal-create-reserva" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>Registrar Reserva de Sala</h2>
+                <button type="button" class="modal-close" onclick="cerrarModalCrear()">&times;</button>
+            </div>
 
             <form th:action="@{/sala/reservas}" th:object="${reservaDto}" method="post">
 
@@ -323,9 +668,9 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODAL UNIFICADO: READ + UPDATE + DELETE                               -->
+    <!-- MODAL GESTIONAR RESERVA (NO CIERRA AL CLICAR FUERA)                  -->
     <!-- ===================================================================== -->
-    <div id="modal-manage-reserva" class="modal-overlay" onclick="cerrarSiClicFuera(event)">
+    <div id="modal-manage-reserva" class="modal-overlay">
         <div class="modal-card">
             <div class="modal-header">
                 <h2>Gestionar Reserva</h2>
@@ -334,7 +679,6 @@
 
             <div id="manage-alert-error" class="alert-error" style="display: none;"></div>
 
-            <!-- Paso 1 (READ): Buscar por ID -->
             <div class="form-group">
                 <label for="search-idReserva">Buscar por ID de la Reserva:</label>
                 <input type="number" id="search-idReserva" placeholder="Ej. 1" min="1" />
@@ -349,12 +693,10 @@
                 </button>
             </div>
 
-            <!-- Paso 2 (UPDATE y DELETE): Formulario completo con ID incluido -->
             <div id="manage-form-section" class="manage-form-section">
 
                 <form id="form-update-reserva" th:action="@{/sala/reservas/editar}" method="post">
 
-                    <!-- Campo ID de la reserva para que viaje dentro del RoomBookingDto -->
                     <div class="form-group">
                         <label for="edit-idReserva">ID de la Reserva:</label>
                         <input type="number" id="edit-idReserva" name="idReserva" readonly required />
@@ -400,10 +742,9 @@
                     <button type="submit" class="btn-submit">Actualizar Cambios</button>
                 </form>
 
-                <!-- Formulario independiente para DELETE -->
                 <form id="form-delete-reserva" th:action="@{/sala/reservas/eliminar}" method="post" onsubmit="return confirmarBorrado()">
                     <input type="hidden" id="delete-idReserva" name="idReserva" />
-                    <button type="submit" class="btn-delete">Borrar Reserva</button>
+                    <button type="submit" class="btn-delete">Cancelar Reserva</button>
                 </form>
 
             </div>
@@ -411,21 +752,46 @@
     </div>
 
     <script>
-        function abrirModalGestion() {
-            document.getElementById('search-idReserva').value = '';
+        const HORA_INICIO = 7;
+        const HORA_FIN = 20;
+        const ALTURA_FILA = 58;
+
+        let vistaActual = 'week';
+        let fechaReferencia = new Date();
+        let reservasCargadas = [];
+
+        const diasSemanaNombres = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+        function abrirModalCrear(fechaIso = '', horaIso = '') {
+            if (fechaIso) {
+                document.getElementById('fecha').value = fechaIso;
+            }
+            if (horaIso) {
+                document.getElementById('horaInicio').value = horaIso;
+                const [hh, mm] = horaIso.split(':').map(Number);
+                const siguienteHora = Math.min(hh + 1, HORA_FIN);
+                document.getElementById('horaFin').value =
+                    `${String(siguienteHora).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+            }
+            document.getElementById('modal-create-reserva').classList.add('active');
+        }
+
+        function cerrarModalCrear() {
+            document.getElementById('modal-create-reserva').classList.remove('active');
+        }
+
+        function abrirModalGestion(idPrellenado = '') {
+            document.getElementById('search-idReserva').value = idPrellenado ? String(idPrellenado) : '';
             document.getElementById('manage-alert-error').style.display = 'none';
             document.getElementById('manage-form-section').classList.remove('visible');
             document.getElementById('modal-manage-reserva').classList.add('active');
+            if (idPrellenado) {
+                buscarReservaParaGestion();
+            }
         }
 
         function cerrarModalGestion() {
             document.getElementById('modal-manage-reserva').classList.remove('active');
-        }
-
-        function cerrarSiClicFuera(event) {
-            if (event.target.id === 'modal-manage-reserva') {
-                cerrarModalGestion();
-            }
         }
 
         function previsualizarGuiGestion() {
@@ -436,7 +802,7 @@
             document.getElementById('delete-idReserva').value = idEjemplo;
             document.getElementById('edit-idSala').value = 'SALA-01';
             document.getElementById('edit-serialIdentidad').value = '1020304050';
-            document.getElementById('edit-fecha').value = '2026-11-16';
+            document.getElementById('edit-fecha').value = formatoIsoFecha(new Date());
             document.getElementById('edit-horaInicio').value = '09:00';
             document.getElementById('edit-horaFin').value = '11:00';
             document.getElementById('edit-serialesInvitados').value = '1001, 1002';
@@ -473,7 +839,6 @@
 
                 document.getElementById('edit-idReserva').value = dto.idReserva || idInput;
                 document.getElementById('delete-idReserva').value = dto.idReserva || idInput;
-
                 document.getElementById('edit-idSala').value = dto.idSala || '';
                 document.getElementById('edit-serialIdentidad').value = dto.serialIdentidad || '';
                 document.getElementById('edit-fecha').value = dto.fecha || '';
@@ -491,8 +856,188 @@
 
         function confirmarBorrado() {
             const id = document.getElementById('delete-idReserva').value;
-            return confirm(`¿Está seguro de que desea eliminar permanentemente la reserva #${id}?`);
+            return confirm(`¿Está seguro de que desea cancelar la reserva #${id}?`);
         }
+
+        function formatoIsoFecha(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function obtenerLunesDeSemana(date) {
+            const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            const dia = d.getDay();
+            const diff = dia === 0 ? -6 : 1 - dia;
+            d.setDate(d.getDate() + diff);
+            return d;
+        }
+
+        function cambiarVista(vista) {
+            vistaActual = vista;
+            document.getElementById('btn-view-week').classList.toggle('active', vista === 'week');
+            document.getElementById('btn-view-month').classList.toggle('active', vista === 'month');
+            renderizarCalendario();
+        }
+
+        function navegarPeriodo(delta) {
+            if (vistaActual === 'week') {
+                fechaReferencia.setDate(fechaReferencia.getDate() + delta * 7);
+            } else {
+                fechaReferencia.setMonth(fechaReferencia.getMonth() + delta);
+            }
+            renderizarCalendario();
+        }
+
+        function irHoy() {
+            fechaReferencia = new Date();
+            renderizarCalendario();
+        }
+
+        function renderizarCalendario() {
+            const container = document.getElementById('calendar-body-container');
+            if (vistaActual === 'week') {
+                container.className = 'week-table-container';
+                renderizarVistaSemanal(container);
+            } else {
+                container.className = '';
+                renderizarVistaMensual(container);
+            }
+        }
+
+        function renderizarVistaSemanal(container) {
+            const lunes = obtenerLunesDeSemana(fechaReferencia);
+            const dias = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(lunes);
+                d.setDate(lunes.getDate() + i);
+                dias.push(d);
+            }
+
+            const finSemana = dias[6];
+            document.getElementById('calendar-range-label').textContent =
+                `${formatoIsoFecha(dias[0])}  —  ${formatoIsoFecha(finSemana)}`;
+
+            let html = '<table class="week-table"><thead><tr><th style="width:88px;">Hora</th>';
+            dias.forEach((d, idx) => {
+                html += `<th>${diasSemanaNombres[idx]} ${d.getDate()}/${d.getMonth() + 1}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            for (let h = HORA_INICIO; h < HORA_FIN; h++) {
+                const horaStr = `${String(h).padStart(2, '0')}:00`;
+                html += `<tr><td class="time-col">${horaStr}</td>`;
+                dias.forEach(d => {
+                    const iso = formatoIsoFecha(d);
+                    html += `<td class="week-cell" data-date="${iso}" data-hour="${horaStr}" onclick="abrirModalCrear('${iso}', '${horaStr}')"></td>`;
+                });
+                html += '</tr>';
+            }
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+
+            pintarBloquesSemanales(container, dias);
+        }
+
+        function pintarBloquesSemanales(container, diasSemana) {
+            const mapaFechas = {};
+            diasSemana.forEach((d, colIdx) => {
+                mapaFechas[formatoIsoFecha(d)] = colIdx;
+            });
+
+            reservasCargadas.forEach(res => {
+                if (!res.fecha || !(res.fecha in mapaFechas)) return;
+                const colIdx = mapaFechas[res.fecha];
+                const [hIni, mIni] = (res.horaInicio || '07:00').split(':').map(Number);
+                const [hFin, mFin] = (res.horaFin || '08:00').split(':').map(Number);
+
+                const inicioDecimal = Math.max(HORA_INICIO, hIni + (mIni || 0) / 60);
+                const finDecimal = Math.min(HORA_FIN, hFin + (mFin || 0) / 60);
+                if (finDecimal <= inicioDecimal) return;
+
+                const filaInicio = Math.floor(inicioDecimal) - HORA_INICIO;
+                const offsetTop = (inicioDecimal - Math.floor(inicioDecimal)) * ALTURA_FILA;
+                const alturaPx = Math.max(22, (finDecimal - inicioDecimal) * ALTURA_FILA - 2);
+
+                const cell = container.querySelector(
+                    `tbody tr:nth-child(${filaInicio + 1}) td.week-cell:nth-child(${colIdx + 2})`
+                );
+                if (!cell) return;
+
+                const bloque = document.createElement('div');
+                bloque.className = 'reservation-block' + (res.estado === 'CANCELADA' ? ' cancelada' : '');
+                bloque.style.top = `${offsetTop}px`;
+                bloque.style.height = `${alturaPx}px`;
+                bloque.textContent = `#${res.idReserva ?? ''} · ${res.idSala ?? ''} (${res.horaInicio?.slice(0,5) ?? ''} - ${res.horaFin?.slice(0,5) ?? ''})`;
+                bloque.onclick = (e) => {
+                    e.stopPropagation();
+                    if (res.idReserva) abrirModalGestion(res.idReserva);
+                };
+                cell.appendChild(bloque);
+            });
+        }
+
+        function renderizarVistaMensual(container) {
+            const year = fechaReferencia.getFullYear();
+            const month = fechaReferencia.getMonth();
+
+            const nombreMes = fechaReferencia.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+            document.getElementById('calendar-range-label').textContent = nombreMes;
+
+            const primerDiaMes = new Date(year, month, 1);
+            const inicioGrid = obtenerLunesDeSemana(primerDiaMes);
+
+            let html = '<div class="month-grid">';
+            diasSemanaNombres.forEach(nombre => {
+                html += `<div class="month-header-cell">${nombre}</div>`;
+            });
+
+            for (let i = 0; i < 42; i++) {
+                const d = new Date(inicioGrid);
+                d.setDate(inicioGrid.getDate() + i);
+                const iso = formatoIsoFecha(d);
+                const esOtroMes = d.getMonth() !== month;
+
+                const reservasDia = reservasCargadas.filter(r => r.fecha === iso);
+                let pillsHtml = '';
+                reservasDia.forEach(r => {
+                    const cls = r.estado === 'CANCELADA' ? 'month-pill cancelada' : 'month-pill';
+                    pillsHtml += `<div class="${cls}" onclick="event.stopPropagation(); ${r.idReserva ? `abrirModalGestion(${r.idReserva})` : ''}">#${r.idReserva ?? ''} · ${r.idSala ?? ''}</div>`;
+                });
+
+                html += `
+                    <div class="month-day-cell ${esOtroMes ? 'other-month' : ''}" onclick="abrirModalCrear('${iso}', '08:00')">
+                        <div class="day-number">${d.getDate()}</div>
+                        ${pillsHtml}
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        async function cargarReservasCalendario() {
+            try {
+                const resp = await fetch('/sala/reservas/listar');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data)) {
+                        reservasCargadas = data.filter(r => r.estado !== 'CANCELADA');
+                        renderizarCalendario();
+                    }
+                }
+            } catch (_) {
+                // Si el endpoint falla, el calendario sigue funcionando vacío
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderizarCalendario();
+            cargarReservasCalendario();
+        });
     </script>
 
 </body>
