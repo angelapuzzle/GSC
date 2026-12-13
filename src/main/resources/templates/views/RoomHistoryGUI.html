@@ -96,18 +96,24 @@
                 <td th:text="${registro.estado.name()}">RESERVADA</td>
                 <td><span style="white-space: pre-line;" th:text="${registro.comentarios ?: '—'}">Comentario</span></td>
                 <td>
-                    <form class="update-form" method="post" th:action="@{/historial/sala/{id}/actualizar(id=${registro.id})}">
+                    <form class="update-form"
+                          th:if="${registro.estado.name() == 'RESERVADA' or registro.estado.name() == 'EN_CURSO'}"
+                          method="post" th:action="@{/historial/sala/{id}/actualizar(id=${registro.id})}">
                         <input type="hidden" name="salaFiltro" th:value="${filtroSala}">
                         <input type="hidden" name="responsableFiltro" th:value="${filtroResponsable}">
                         <input type="hidden" name="fechaFiltro" th:value="${filtroFecha}">
                         <input type="hidden" name="estadoFiltro" th:value="${filtroEstado != null ? filtroEstado.name() : ''}">
-                        <select name="estado" aria-label="Actualizar estado">
-                            <option value="CANCELADA">CANCELADA</option>
-                            <option value="FINALIZADA">FINALIZADA</option>
-                        </select>
+                        <input type="hidden" name="estado"
+                               th:value="${registro.estado.name() == 'RESERVADA' ? 'CANCELADA' : 'FINALIZADA'}">
                         <textarea name="comentario" rows="2" maxlength="2000" placeholder="Añadir comentario"></textarea>
-                        <button type="submit" class="button button-primary">Guardar</button>
+                        <button type="submit" class="button button-primary"
+                                th:text="${registro.estado.name() == 'RESERVADA' ? 'Cancelar reserva' : 'Finalizar reserva'}">
+                            Actualizar
+                        </button>
                     </form>
+                    <span th:if="${registro.estado.name() != 'RESERVADA' and registro.estado.name() != 'EN_CURSO'}">
+                        Sin acciones
+                    </span>
                 </td>
             </tr>
             </tbody>

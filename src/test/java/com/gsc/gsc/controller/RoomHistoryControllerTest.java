@@ -1,5 +1,6 @@
 package com.gsc.gsc.controller;
 
+import com.gsc.gsc.dto.RoomHistoryEntryDto;
 import com.gsc.gsc.model.enums.EstadoReservaSala;
 import com.gsc.gsc.security.JwtAuthenticationFilter;
 import com.gsc.gsc.security.JwtService;
@@ -28,6 +29,10 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
@@ -103,6 +108,45 @@ class RoomHistoryControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "MONITOR")
+    void reservaPendienteSoloMuestraAccionDeCancelar() throws Exception {
+        when(roomHistoryService.buscar(null, null, null, null, false)).thenReturn(List.of(
+                crearRegistro(EstadoReservaSala.RESERVADA)));
+
+        mockMvc.perform(get("/historial/sala"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cancelar reserva")))
+                .andExpect(content().string(not(containsString("Finalizar reserva"))))
+                .andExpect(content().string(not(containsString("Sin acciones"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "MONITOR")
+    void reservaEnCursoSoloMuestraAccionDeFinalizar() throws Exception {
+        when(roomHistoryService.buscar(null, null, null, null, false)).thenReturn(List.of(
+                crearRegistro(EstadoReservaSala.EN_CURSO)));
+
+        mockMvc.perform(get("/historial/sala"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Finalizar reserva")))
+                .andExpect(content().string(not(containsString("Cancelar reserva"))))
+                .andExpect(content().string(not(containsString("Sin acciones"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "MONITOR")
+    void reservasProcesadasMuestranTextoSinAcciones() throws Exception {
+        when(roomHistoryService.buscar(null, null, null, null, false)).thenReturn(List.of(
+                crearRegistro(EstadoReservaSala.CANCELADA), crearRegistro(EstadoReservaSala.FINALIZADA)));
+
+        mockMvc.perform(get("/historial/sala"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sin acciones")))
+                .andExpect(content().string(not(containsString("Cancelar reserva"))))
+                .andExpect(content().string(not(containsString("Finalizar reserva"))));
+    }
+
+    @Test
     @WithMockUser(roles = "USER")
     void usuarioSinRolPermitidoDebeRecibir403() throws Exception {
         mockMvc.perform(get("/historial/sala"))
@@ -134,5 +178,10 @@ class RoomHistoryControllerTest {
 
         verify(roomHistoryService).actualizar(
                 23L, EstadoReservaSala.CANCELADA, "Cancelada por el responsable");
+    }
+
+    private RoomHistoryEntryDto crearRegistro(EstadoReservaSala estado) {
+        return new RoomHistoryEntryDto(23L, "SALA-2", "Ana Pérez", LocalDate.of(2026, 12, 4),
+                java.time.LocalTime.of(8, 0), java.time.LocalTime.of(9, 0), estado, null);
     }
 }
