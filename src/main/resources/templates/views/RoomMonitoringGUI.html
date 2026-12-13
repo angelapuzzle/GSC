@@ -108,7 +108,27 @@
 
     <div style="display: flex; justify-content: center; padding: 3rem 2rem; box-sizing: border-box;">
         <div class="monitoreo-panel">
-            <h2 style="color: #677d29; margin-top: 0; font-size: 22px;">Estado Actual de la Sala de Cómputo</h2>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1rem;">
+                <h2 style="color: #677d29; margin: 0; font-size: 22px;">Estado Actual de la Sala de Cómputo</h2>
+
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="status-badge"
+                          th:classappend="${salaSeleccionada.disponibilidad.name() == 'DISPONIBLE' ? 'status-disponible' : (salaSeleccionada.disponibilidad.name() == 'OCUPADA' ? 'status-ocupado' : 'status-mantenimiento')}"
+                          th:text="${salaSeleccionada.disponibilidad.name()}">
+                    </span>
+
+                    <form th:action="@{/sala/cambiar-estado-sala}" method="post" style="margin: 0;">
+                        <input type="hidden" name="idSala" th:value="${salaActual}" />
+                        <select name="nuevoEstado" class="estado-select" onchange="this.form.submit()">
+                            <option value="" selected disabled>-- Estado de sala --</option>
+                            <option value="DISPONIBLE" th:if="${salaSeleccionada.disponibilidad.name() != 'DISPONIBLE'}">Disponible</option>
+                            <option value="MANTENIMIENTO" th:if="${salaSeleccionada.disponibilidad.name() != 'MANTENIMIENTO'}">Mantenimiento</option>
+                        </select>
+                    </form>
+                </div>
+            </div>
+
             <div class="salas-bar">
                 <a th:each="sala : ${salas}"
                    th:href="@{/sala/monitoreo(idSala=${sala.idSala})}"
@@ -160,15 +180,20 @@
                                 </span>
                             </td>
                             <td>
-                                <form th:action="@{/sala/cambiar-estado}" method="post" style="margin: 0;">
+                                <form th:if="${salaSeleccionada.disponibilidad.name() != 'MANTENIMIENTO'}"
+                                      th:action="@{/sala/cambiar-estado}" method="post" style="margin: 0;">
                                     <input type="hidden" name="idSala" th:value="${pc.sala.idSala}" />
                                     <input type="hidden" name="numComputador" th:value="${pc.numComputador}" />
                                     <select name="nuevoEstado" class="estado-select" onchange="this.form.submit()">
-                                    <option value="" selected disabled>-- Cambiar estado --</option>
-                                    <option value="DISPONIBLE" th:if="${pc.disponibilidad.name() != 'DISPONIBLE'}">Disponible</option>
-                                    <option value="MANTENIMIENTO" th:if="${pc.disponibilidad.name() != 'MANTENIMIENTO'}">Mantenimiento</option>
-                                </select>
+                                        <option value="" selected disabled>-- Cambiar estado --</option>
+                                        <option value="DISPONIBLE" th:if="${pc.disponibilidad.name() != 'DISPONIBLE'}">Disponible</option>
+                                        <option value="MANTENIMIENTO" th:if="${pc.disponibilidad.name() != 'MANTENIMIENTO'}">Mantenimiento</option>
+                                    </select>
                                 </form>
+                                <span th:if="${salaSeleccionada.disponibilidad.name() == 'MANTENIMIENTO'}"
+                                      style="color: #9ca3af; font-size: 12px; font-style: italic;">
+                                    Bloqueado por sala
+                                </span>
                             </td>
                         </tr>
                     </tbody>

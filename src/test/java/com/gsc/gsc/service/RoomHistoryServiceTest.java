@@ -2,12 +2,15 @@ package com.gsc.gsc.service;
 
 import com.gsc.gsc.dto.RoomHistoryEntryDto;
 import com.gsc.gsc.model.AppUser;
+import com.gsc.gsc.model.Computador;
 import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.Sala;
 import com.gsc.gsc.model.Usuario;
 import com.gsc.gsc.model.enums.CargoUsuario;
+import com.gsc.gsc.model.enums.DisponibilidadComputador;
 import com.gsc.gsc.model.enums.DisponibilidadSala;
 import com.gsc.gsc.model.enums.EstadoReservaSala;
+import com.gsc.gsc.repository.ComputadorRepository;
 import com.gsc.gsc.repository.ReservaSalaRepository;
 import com.gsc.gsc.repository.SalaRepository;
 import jakarta.persistence.EntityManager;
@@ -27,7 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @DataJpaTest
-@Import(RoomHistoryService.class)
+@Import({RoomHistoryService.class, RoomStatusManager.class})
 class RoomHistoryServiceTest {
 
     @Autowired
@@ -65,8 +68,9 @@ class RoomHistoryServiceTest {
     }
 
     @Test
-    void cancelaReservaReservadaYDejaLaSalaDisponible() {
-        Long id = crearReserva("1000000003", "Sofía", "López", "Comentario inicial");
+    void cancelaReservaActivaYDejaLaSalaDisponible() {
+        Long id = crearReserva("1000000003", "Sofía", "López", "Comentario inicial",
+                LocalDate.now(), LocalTime.MIN, LocalTime.of(23, 59, 59));
         establecerDisponibilidadSala("SALA-1", DisponibilidadSala.OCUPADA);
 
         roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, "Cancelada por el responsable");
@@ -89,6 +93,28 @@ class RoomHistoryServiceTest {
     }
 
     @Test
+    void cancelarReservaFuturaNoLiberaUnaSalaOcupada() {
+        Long id = crearReserva("1000000008", "Nora", "Vega", null,
+                LocalDate.now().plusDays(1), LocalTime.of(8, 0), LocalTime.of(9, 0));
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.OCUPADA);
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, null);
+
+        assertThat(obtenerDisponibilidadSala("SALA-1")).isEqualTo(DisponibilidadSala.OCUPADA);
+    }
+
+    @Test
+    void cancelarReservaNoLiberaUnaSalaEnMantenimiento() {
+        Long id = crearReserva("1000000009", "Iris", "Rojas", null,
+                LocalDate.now(), LocalTime.MIN, LocalTime.of(23, 59, 59));
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.MANTENIMIENTO);
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, null);
+
+        assertThat(obtenerDisponibilidadSala("SALA-1")).isEqualTo(DisponibilidadSala.MANTENIMIENTO);
+    }
+
+    @Test
     void finalizaReservaEnCursoYDejaLaSalaDisponible() {
         Long id = crearReserva("1000000004", "Mateo", "Ruiz", null);
         establecerEstado(id, EstadoReservaSala.EN_CURSO);
@@ -106,6 +132,21 @@ class RoomHistoryServiceTest {
 
         assertThat(estado).isEqualTo(EstadoReservaSala.FINALIZADA);
         assertThat(disponibilidad).isEqualTo(DisponibilidadSala.DISPONIBLE);
+    }
+
+    @Test
+    void alFinalizarProtegeSalaYComputadoresEnMantenimientoYLiberaLosDemas() {
+        Long id = crearReserva("1000000010", "Pablo", "León", null);
+        establecerEstado(id, EstadoReservaSala.EN_CURSO);
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.MANTENIMIENTO);
+        crearComputador("SALA-1", 1, DisponibilidadComputador.OCUPADO);
+        crearComputador("SALA-1", 2, DisponibilidadComputador.MANTENIMIENTO);
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.FINALIZADA, null);
+
+        assertThat(obtenerDisponibilidadSala("SALA-1")).isEqualTo(DisponibilidadSala.MANTENIMIENTO);
+        assertThat(obtenerDisponibilidadComputador("SALA-1", 1)).isEqualTo(DisponibilidadComputador.DISPONIBLE);
+        assertThat(obtenerDisponibilidadComputador("SALA-1", 2)).isEqualTo(DisponibilidadComputador.MANTENIMIENTO);
     }
 
     @Test
@@ -145,7 +186,8 @@ class RoomHistoryServiceTest {
         when(reservaSalaRepository.findById(1L)).thenReturn(Optional.of(reserva));
         when(salaRepository.findById("SALA-INEXISTENTE")).thenReturn(Optional.empty());
 
-        RoomHistoryService service = new RoomHistoryService(reservaSalaRepository, salaRepository);
+        RoomHistoryService service = new RoomHistoryService(
+                reservaSalaRepository, salaRepository, mock(ComputadorRepository.class), mock(RoomStatusManager.class));
 
         assertThatThrownBy(() -> service.actualizar(1L, EstadoReservaSala.CANCELADA, null))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -157,6 +199,12 @@ class RoomHistoryServiceTest {
     }
 
     private Long crearReserva(String documento, String nombre, String apellido, String comentario, LocalDate fecha) {
+        return crearReserva(documento, nombre, apellido, comentario, fecha,
+                LocalTime.of(8, 0), LocalTime.of(9, 0));
+    }
+
+    private Long crearReserva(String documento, String nombre, String apellido, String comentario,
+                              LocalDate fecha, LocalTime horaInicio, LocalTime horaFin) {
         AppUser appUser = new AppUser();
         appUser.setUsername("responsable-" + documento);
         appUser.setPassword("password");
@@ -184,8 +232,8 @@ class RoomHistoryServiceTest {
         reserva.setSala(sala);
         reserva.setUsuario(usuario);
         reserva.setFecha(fecha);
-        reserva.setHoraInicio(LocalTime.of(8, 0));
-        reserva.setHoraFin(LocalTime.of(9, 0));
+        reserva.setHoraInicio(horaInicio);
+        reserva.setHoraFin(horaFin);
         reserva.setComentarios(comentario);
         entityManager.persist(reserva);
         entityManager.flush();
@@ -198,6 +246,7 @@ class RoomHistoryServiceTest {
                 .setParameter("id", id)
                 .executeUpdate();
         entityManager.flush();
+        entityManager.clear();
     }
 
     private void establecerDisponibilidadSala(String idSala, DisponibilidadSala disponibilidad) {
@@ -206,5 +255,45 @@ class RoomHistoryServiceTest {
                 .setParameter("idSala", idSala)
                 .executeUpdate();
         entityManager.flush();
+        entityManager.clear();
     }
+
+    private DisponibilidadSala obtenerDisponibilidadSala(String idSala) {
+        return entityManager.createQuery(
+                        "select s.disponibilidad from Sala s where s.idSala = :idSala", DisponibilidadSala.class)
+                .setParameter("idSala", idSala)
+                .getSingleResult();
+    }
+
+    private void crearComputador(String idSala, int numero, DisponibilidadComputador disponibilidad) {
+        Computador computador = new Computador();
+        computador.setNumComputador(numero);
+        computador.setSala(entityManager.find(Sala.class, idSala));
+        computador.setDisponibilidad(disponibilidad);
+        entityManager.persist(computador);
+        entityManager.flush();
+    }
+
+    private DisponibilidadComputador obtenerDisponibilidadComputador(String idSala, int numero) {
+        return entityManager.createQuery(
+                        "select c.disponibilidad from Computador c "
+                                + "where c.sala.idSala = :idSala and c.numComputador = :numero",
+                        DisponibilidadComputador.class)
+                .setParameter("idSala", idSala)
+                .setParameter("numero", numero)
+                .getSingleResult();
+    }
+    @Test
+    void obtieneSalasOrdenadasYLiberaSalaSiSeCancelaDentroDeLosCincoMinutosPrevios() {
+        Long id = crearReserva("1000000011", "Elena", "Castro", null,
+                LocalDate.now(), LocalTime.now().plusMinutes(3), LocalTime.now().plusHours(1));
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.OCUPADA);
+
+        assertThat(roomHistoryService.obtenerSalas()).containsExactly("SALA-1");
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, "Cancelada 3 min antes");
+
+        assertThat(obtenerDisponibilidadSala("SALA-1")).isEqualTo(DisponibilidadSala.DISPONIBLE);
+    }
+
 }

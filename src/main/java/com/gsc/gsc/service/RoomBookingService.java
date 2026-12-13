@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +56,7 @@ public class RoomBookingService {
         validarReservaEntrante(dto);
         ReservaSala nuevaReserva = convertirDtoAEntidad(dto);
         return roomBookingRepository.save(nuevaReserva);
+        
     }
 
     // =========================================================================
@@ -144,6 +146,9 @@ public class RoomBookingService {
         String idSalaLimpio = dto.getIdSala().trim();
         String serialLimpio = dto.getSerialIdentidad().trim();
 
+        if (estaCancelada(dto.getIdReserva())) {
+            throw new IllegalStateException("La reserva #" + dto.getIdReserva() + " está cancelada y no puede modificarse.");
+        }
         if (!existeSala(idSalaLimpio)) {
             throw new ResourceNotFoundException("No existe ninguna sala registrada con el ID: " + dto.getIdSala());
         }
@@ -158,6 +163,9 @@ public class RoomBookingService {
         }
         if (!estaEnHorarioHabil(dto.getHoraInicio(), dto.getHoraFin())) {
             throw new IllegalArgumentException("Horario no permitido: las reservas solo pueden realizarse entre las 7:00 AM y las 8:00 PM.");
+        }
+        if (!esFechaYHoraValida(dto.getFecha(), dto.getHoraInicio())) {
+            throw new IllegalArgumentException("No se pueden registrar ni actualizar reservas en fechas u horas que ya pasaron.");
         }
         if (haySobrelapamiento(idSalaLimpio, dto.getFecha(), dto.getHoraInicio(), dto.getHoraFin(), dto.getIdReserva())) {
             throw new IllegalStateException("La sala ya está reservada en ese rango horario.");
@@ -267,20 +275,62 @@ public class RoomBookingService {
         return !horaInicio.isBefore(HORA_APERTURA) && !horaFin.isAfter(HORA_CIERRE);
     }
 
-    public boolean haySobrelapamiento(String idSala, LocalDate fecha, LocalTime horaInicio, LocalTime horaFin, Long idReservaActual) {
-        List<ReservaSala> reservasExistentes = roomBookingRepository.findBySala_IdSalaAndFecha(idSala, fecha);
+    public boolean haySobrelapamiento(String idSala, LocalDate fecha, LocalTime horaInicio, LocalTime horaFin, Long idExcluir) {
+        List<ReservaSala> reservasDelDia = roomBookingRepository.findBySala_IdSalaAndFecha(idSala, fecha);
 
-        for (ReservaSala existente : reservasExistentes) {
-            // Si el ID existe (Update), ignora su propio registro para permitir modificar sin chocar consigo mismo
-            if (idReservaActual != null && existente.getIdReserva().equals(idReservaActual)) {
-                continue;
-            }
+        return reservasDelDia.stream()
+                .filter(r -> r.getEstado() != EstadoReservaSala.CANCELADA)
+                .filter(r -> idExcluir == null || !idExcluir.equals(r.getIdReserva()))
+                .anyMatch(r -> horaInicio.isBefore(r.getHoraFin()) && horaFin.isAfter(r.getHoraInicio()));
+    }
 
-            if (horaInicio.isBefore(existente.getHoraFin()) &&
-                existente.getHoraInicio().isBefore(horaFin)) {
-                return true;
-            }
+    public boolean estaCancelada(Long idReserva) {
+        if (idReserva == null) {
+            return false;
         }
-        return false;
+
+        return roomBookingRepository.findById(idReserva)
+                .map(reserva -> reserva.getEstado() == EstadoReservaSala.CANCELADA)
+                .orElse(false);
+    }
+
+    public boolean esFechaYHoraValida(LocalDate fecha, LocalTime horaInicio) {
+        if (fecha == null || horaInicio == null) {
+            return false;
+        }
+
+        LocalDateTime inicioReserva = LocalDateTime.of(fecha, horaInicio);
+        return !inicioReserva.isBefore(LocalDateTime.now());
+    }
+
+
+    @Transactional(readOnly = true)
+    public List<RoomBookingDto> listarReservasActivas() {
+        return roomBookingRepository.findAll().stream()
+                .filter(reserva -> reserva.getEstado() != EstadoReservaSala.CANCELADA)
+                .map(this::convertirEntidadADto)
+                .toList();
+    }
+    
+    @Transactional(readOnly = true)
+    public List<String> listarIdsSalas() {
+        return salaRepository.findAll().stream()
+                .map(Sala::getIdSala)
+                .sorted()
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoomBookingDto> listarReservasActivasPorSala(String idSala) {
+        if (idSala == null || idSala.isBlank()) {
+            return listarReservasActivas();
+        }
+        String filtro = idSala.trim();
+        return roomBookingRepository.findAll().stream()
+                .filter(reserva -> reserva.getEstado() != EstadoReservaSala.CANCELADA)
+                .filter(reserva -> reserva.getSala() != null
+                        && filtro.equalsIgnoreCase(reserva.getSala().getIdSala()))
+                .map(this::convertirEntidadADto)
+                .toList();
     }
 }

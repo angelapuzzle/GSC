@@ -1,10 +1,13 @@
 package com.gsc.gsc.service;
 
 import com.gsc.gsc.dto.RoomHistoryEntryDto;
+import com.gsc.gsc.model.Computador;
 import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.Sala;
+import com.gsc.gsc.model.enums.DisponibilidadComputador;
 import com.gsc.gsc.model.enums.DisponibilidadSala;
 import com.gsc.gsc.model.enums.EstadoReservaSala;
+import com.gsc.gsc.repository.ComputadorRepository;
 import com.gsc.gsc.repository.ReservaSalaRepository;
 import com.gsc.gsc.repository.SalaRepository;
 import org.springframework.data.domain.Sort;
@@ -12,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -19,10 +24,15 @@ public class RoomHistoryService {
 
     private final ReservaSalaRepository reservaSalaRepository;
     private final SalaRepository salaRepository;
+    private final ComputadorRepository computadorRepository;
+    private final RoomStatusManager roomStatusManager;
 
-    public RoomHistoryService(ReservaSalaRepository reservaSalaRepository, SalaRepository salaRepository) {
+    public RoomHistoryService(ReservaSalaRepository reservaSalaRepository, SalaRepository salaRepository,
+                              ComputadorRepository computadorRepository, RoomStatusManager roomStatusManager) {
         this.reservaSalaRepository = reservaSalaRepository;
         this.salaRepository = salaRepository;
+        this.computadorRepository = computadorRepository;
+        this.roomStatusManager = roomStatusManager;
     }
 
     @Transactional(readOnly = true)
@@ -93,8 +103,22 @@ public class RoomHistoryService {
             throw new IllegalArgumentException("El estado de la reserva cambió. Actualice el historial e intente de nuevo.");
         }
 
-        sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
-        salaRepository.save(sala);
+        if (sala.getDisponibilidad() != DisponibilidadSala.MANTENIMIENTO
+                && (estado == EstadoReservaSala.FINALIZADA || reservaEstaActivaAhora(reserva))) {
+            sala.setDisponibilidad(DisponibilidadSala.DISPONIBLE);
+            salaRepository.save(sala);
+        }
+
+        if (estado == EstadoReservaSala.FINALIZADA) {
+            roomStatusManager.liberarComputadoresOcupadosDeSala(idSala, LocalTime.now());
+        }
+    }
+
+    private boolean reservaEstaActivaAhora(ReservaSala reserva) {
+        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime inicio = reserva.getFecha().atTime(reserva.getHoraInicio()).minusMinutes(5);
+        LocalDateTime fin = reserva.getFecha().atTime(reserva.getHoraFin());
+        return !ahora.isBefore(inicio) && ahora.isBefore(fin);
     }
 
     private String normalizar(String valor) {

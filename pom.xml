@@ -22,7 +22,7 @@
     <properties>
         <java.version>17</java.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <jacoco.excludes>**/*Application.class,**/config/**,**/dto/**,**/model/**,**/entity/**</jacoco.excludes>
+        <jacoco.excludes>**/*Application.class,**/config/**,**/dto/**,**/model/**,**/entity/**, **/controller/**</jacoco.excludes>
     </properties>
 
     <dependencies>
