@@ -37,6 +37,10 @@ public class ReservaComputador {
     })
     private Computador computador;
 
+    public String getEstadoReserva() {
+        return (this.horaFin == null) ? "En curso" : "Finalizada";
+    }
+
     public Long getIdReserva() {
         return idReserva;
     }
@@ -92,5 +96,4 @@ public class ReservaComputador {
     public void setComputador(Computador computador) {
         this.computador = computador;
     }
-
 }

@@ -4,12 +4,14 @@ import com.gsc.gsc.dto.RoomHistoryEntryDto;
 import com.gsc.gsc.model.ReservaSala;
 import com.gsc.gsc.model.enums.EstadoReservaSala;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.time.LocalTime;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 
 
@@ -17,6 +19,26 @@ public interface ReservaSalaRepository extends JpaRepository<ReservaSala, Long> 
 
     List<ReservaSala> findBySala_IdSalaAndFecha(String idSala, LocalDate fecha);
 
+    Optional<ReservaSala> findBySala_IdSalaAndFechaAndHoraInicioLessThanEqualAndHoraFinGreaterThanAndEstadoIn(
+        String idSala,
+        LocalDate fecha,
+        LocalTime horaInicio,
+        LocalTime horaFin,
+        List<EstadoReservaSala> estados
+    );
+
+    List<ReservaSala> findByFechaAndHoraFinLessThanEqualAndEstadoIn(
+        LocalDate fecha,
+        LocalTime horaFin,
+        List<EstadoReservaSala> estados
+    );
+    
+        List<ReservaSala> findByFechaAndHoraInicioLessThanEqualAndHoraFinGreaterThanAndEstado(
+        LocalDate fecha,
+        LocalTime horaInicioLimite,
+        LocalTime horaActual,
+        EstadoReservaSala estado
+    );
     @Query("""
             select new com.gsc.gsc.dto.RoomHistoryEntryDto(
                 r.idReserva, s.idSala, concat(u.nombre, concat(' ', u.apellido)), u.serialIdentidad,
