@@ -32,10 +32,20 @@ public class RoomBookingController {
     }
 
     @GetMapping
-    public String mostrarFormulario(Model model) {
+    public String mostrarFormulario(@RequestParam(value = "idSala", required = false) String idSala,
+                                    Model model) {
+        String salaLimpia = (idSala != null && !idSala.isBlank()) ? idSala.trim() : "";
+
         if (!model.containsAttribute("reservaDto")) {
-            model.addAttribute("reservaDto", new RoomBookingDto());
+            RoomBookingDto dto = new RoomBookingDto();
+            if (!salaLimpia.isEmpty()) {
+                dto.setIdSala(salaLimpia);
+            }
+            model.addAttribute("reservaDto", dto);
         }
+
+        model.addAttribute("salaSeleccionada", salaLimpia);
+        model.addAttribute("salas", roomBookingService.listarIdsSalas());
         return "views/RoomBookingGUI";
     }
 
@@ -129,7 +139,8 @@ public class RoomBookingController {
 
     @GetMapping("/listar")
     @ResponseBody
-    public ResponseEntity<List<RoomBookingDto>> listarReservas() {
-        return ResponseEntity.ok(roomBookingService.listarReservasActivas());
+    public ResponseEntity<List<RoomBookingDto>> listarReservas(
+            @RequestParam(value = "idSala", required = false) String idSala) {
+        return ResponseEntity.ok(roomBookingService.listarReservasActivasPorSala(idSala));
     }
 }

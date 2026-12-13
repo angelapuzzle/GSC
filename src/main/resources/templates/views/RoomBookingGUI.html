@@ -246,23 +246,24 @@
 
     .reservation-block {
         position: absolute;
-        left: 3px;
-        right: 3px;
+        left: 2px;
         background-color: var(--brand-olive);
         color: #ffffff;
-        padding: 4px 7px;
+        padding: 4px 6px;
         border-radius: 6px;
         font-size: 11px;
         font-weight: 600;
         text-align: left;
         cursor: pointer;
         box-shadow: 0 2px 6px rgba(36, 41, 34, 0.14);
+        border-right: 1px solid rgba(255, 255, 255, 0.35);
         z-index: 5;
         overflow: hidden;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
         box-sizing: border-box;
+        line-height: 1.25;
     }
 
     .reservation-block.cancelada {
@@ -578,7 +579,29 @@
     <div class="page-container">
 
         <div class="top-actions-bar">
-            <h1 class="page-title">Calendario de Reservas de Salas</h1>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <h1 class="page-title">
+                    Calendario de Reservas
+                    <span th:if="${salaSeleccionada != null and !salaSeleccionada.isEmpty()}"
+                          th:text="'— ' + ${salaSeleccionada}"></span>
+                </h1>
+
+                <div class="btn-group" id="room-switcher-group">
+                    <button type="button"
+                            th:classappend="${salaSeleccionada == null or salaSeleccionada.isEmpty()} ? 'active' : ''"
+                            onclick="cambiarSalaUrl('')">
+                        Todas las salas
+                    </button>
+
+                    <button type="button"
+                            th:each="idSalaItem : ${salas}"
+                            th:text="${idSalaItem}"
+                            th:classappend="${salaSeleccionada == idSalaItem} ? 'active' : ''"
+                            th:attr="onclick=|cambiarSalaUrl('${idSalaItem}')|">
+                    </button>
+                </div>
+            </div>
+
             <div class="action-buttons-group">
                 <button type="button" class="btn-action primary" onclick="abrirModalCrear()">
                     Crear Reserva
@@ -754,7 +777,7 @@
     <script>
         const HORA_INICIO = 7;
         const HORA_FIN = 20;
-        const ALTURA_FILA = 58;
+        const ALTURA_FILA = 66;
 
         let vistaActual = 'week';
         let fechaReferencia = new Date();
@@ -1022,6 +1045,144 @@
         async function cargarReservasCalendario() {
             try {
                 const resp = await fetch('/sala/reservas/listar');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data)) {
+                        reservasCargadas = data.filter(r => r.estado !== 'CANCELADA');
+                        renderizarCalendario();
+                    }
+                }
+            } catch (_) {
+                // Si el endpoint falla, el calendario sigue funcionando vacío
+            }
+        }
+
+        function obtenerSalaDesdeUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return (params.get('idSala') || '').trim();
+        }
+
+        function cambiarSalaUrl(idSala) {
+            const url = new URL(window.location.href);
+            if (idSala) {
+                url.searchParams.set('idSala', idSala);
+            } else {
+                url.searchParams.delete('idSala');
+            }
+            window.location.href = url.toString();
+        }
+
+        function abrirModalCrear(fechaIso = '', horaIso = '') {
+            const salaActual = obtenerSalaDesdeUrl();
+            if (salaActual) {
+                document.getElementById('idSala').value = salaActual;
+            }
+            if (fechaIso) {
+                document.getElementById('fecha').value = fechaIso;
+            }
+            if (horaIso) {
+                document.getElementById('horaInicio').value = horaIso;
+                const [hh, mm] = horaIso.split(':').map(Number);
+                const siguienteHora = Math.min(hh + 1, HORA_FIN);
+                document.getElementById('horaFin').value =
+                    `${String(siguienteHora).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+            }
+            document.getElementById('modal-create-reserva').classList.add('active');
+        }
+
+        function pintarBloquesSemanales(container, diasSemana) {
+            diasSemana.forEach((d, colIdx) => {
+                const fechaIso = formatoIsoFecha(d);
+
+                const eventosDia = reservasCargadas
+                    .filter(res => res.fecha === fechaIso)
+                    .map(res => {
+                        const [hIni, mIni] = (res.horaInicio || '07:00').split(':').map(Number);
+                        const [hFin, mFin] = (res.horaFin || '08:00').split(':').map(Number);
+                        const inicio = Math.max(HORA_INICIO, hIni + (mIni || 0) / 60);
+                        const fin = Math.min(HORA_FIN, hFin + (mFin || 0) / 60);
+                        return { res, inicio, fin };
+                    })
+                    .filter(ev => ev.fin > ev.inicio)
+                    .sort((a, b) => a.inicio - b.inicio || a.fin - b.fin);
+
+                if (eventosDia.length === 0) return;
+
+                const clusters = [];
+                let clusterActual = [];
+                let maxFinCluster = -1;
+
+                eventosDia.forEach(ev => {
+                    if (clusterActual.length === 0 || ev.inicio < maxFinCluster) {
+                        clusterActual.push(ev);
+                        maxFinCluster = Math.max(maxFinCluster, ev.fin);
+                    } else {
+                        clusters.push(clusterActual);
+                        clusterActual = [ev];
+                        maxFinCluster = ev.fin;
+                    }
+                });
+                if (clusterActual.length > 0) clusters.push(clusterActual);
+
+                clusters.forEach(cluster => {
+                    const finPorColumna = [];
+
+                    cluster.forEach(ev => {
+                        let colAsignada = finPorColumna.findIndex(finCol => finCol <= ev.inicio);
+                        if (colAsignada === -1) {
+                            colAsignada = finPorColumna.length;
+                            finPorColumna.push(ev.fin);
+                        } else {
+                            finPorColumna[colAsignada] = ev.fin;
+                        }
+                        ev.subCol = colAsignada;
+                    });
+
+                    const totalSubCols = finPorColumna.length;
+                    const anchoPorcentaje = 100 / totalSubCols;
+
+                    cluster.forEach(ev => {
+                        const { res, inicio, fin, subCol } = ev;
+                        const filaInicio = Math.floor(inicio) - HORA_INICIO;
+                        const offsetTop = (inicio - Math.floor(inicio)) * ALTURA_FILA;
+                        const alturaPx = Math.max(24, (fin - inicio) * ALTURA_FILA - 2);
+
+                        const cell = container.querySelector(
+                            `tbody tr:nth-child(${filaInicio + 1}) td.week-cell:nth-child(${colIdx + 2})`
+                        );
+                        if (!cell) return;
+
+                        const bloque = document.createElement('div');
+                        bloque.className = 'reservation-block' + (res.estado === 'CANCELADA' ? ' cancelada' : '');
+                        bloque.style.top = `${offsetTop}px`;
+                        bloque.style.height = `${alturaPx}px`;
+                        bloque.style.left = `calc(${subCol * anchoPorcentaje}% + 2px)`;
+                        bloque.style.width = `calc(${anchoPorcentaje}% - 4px)`;
+
+                        bloque.title = `#${res.idReserva ?? ''} · ${res.idSala ?? ''} (${res.horaInicio?.slice(0,5) ?? ''} - ${res.horaFin?.slice(0,5) ?? ''})`;
+                        bloque.innerHTML = `
+                            <div><strong>${res.idSala ?? ''}</strong> #${res.idReserva ?? ''}</div>
+                            <div>${res.horaInicio?.slice(0,5) ?? ''}-${res.horaFin?.slice(0,5) ?? ''}</div>
+                        `;
+
+                        bloque.onclick = (e) => {
+                            e.stopPropagation();
+                            if (res.idReserva) abrirModalGestion(res.idReserva);
+                        };
+                        cell.appendChild(bloque);
+                    });
+                });
+            });
+        }
+
+        async function cargarReservasCalendario() {
+            try {
+                const salaActual = obtenerSalaDesdeUrl();
+                const endpoint = salaActual
+                    ? `/sala/reservas/listar?idSala=${encodeURIComponent(salaActual)}`
+                    : '/sala/reservas/listar';
+
+                const resp = await fetch(endpoint);
                 if (resp.ok) {
                     const data = await resp.json();
                     if (Array.isArray(data)) {
