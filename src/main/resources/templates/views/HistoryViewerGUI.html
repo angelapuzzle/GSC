@@ -157,8 +157,9 @@
 
         <form class="filtros-form" th:action="@{/historial}" method="get">
             <div class="campo-filtro">
-                <label for="documento">Documento / Usuario:</label>
-                <input type="text" id="documento" name="documento" th:value="${param.documento}" placeholder="Buscar por documento o nombre...">
+                <label for="documento" th:text="${esAdministrador ? 'Documento / Usuario:' : 'Usuario:'}">Usuario:</label>
+                <input type="text" id="documento" name="documento" th:value="${param.documento}"
+                       th:placeholder="${esAdministrador ? 'Buscar por documento o nombre...' : 'Buscar por nombre...'}">
             </div>
             <div class="campo-filtro">
                 <label for="fecha">Fecha:</label>
@@ -183,7 +184,7 @@
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Documento</th>
+                        <th th:if="${esAdministrador}">Documento</th>
                         <th>Usuario</th>
                         <th>Cargo</th>
                         <th>Sala</th>
@@ -198,7 +199,7 @@
                 <tbody>
                     <tr th:each="reg : ${historial}">
                         <td th:text="${reg.idReserva}">1</td>
-                        <td th:text="${reg.usuario.serialIdentidad}">0123456789</td>
+                        <td th:if="${esAdministrador}" th:text="${reg.usuario.serialIdentidad}">0123456789</td>
                         <td th:text="${reg.usuario.nombreCompleto}">Juan Pérez</td>
                         <td th:text="${reg.usuario.cargo}">ESTUDIANTE</td>
                         <td th:text="${reg.computador.sala.idSala}">SALA-1</td>

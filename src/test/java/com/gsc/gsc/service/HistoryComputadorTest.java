@@ -161,7 +161,7 @@ class HistoryComputadorTest {
                 .thenReturn(List.of(reservaFinalizada));
 
         Model model = new ConcurrentModel();
-        String vista = historyController.verHistorial("Maria", fecha, "SALA-2", 7, model);
+        String vista = historyController.verHistorial("Maria", fecha, "SALA-2", 7, null, model);
 
         assertEquals("views/HistoryViewerGUI", vista);
         @SuppressWarnings("unchecked")

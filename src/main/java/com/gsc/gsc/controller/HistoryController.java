@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,12 +32,17 @@ public class HistoryController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam(required = false) String sala,
             @RequestParam(required = false) Integer puesto,
+            Authentication authentication,
             Model model) {
+
+        boolean administrador = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
 
         List<ReservaComputador> historial = historyRegistryService.obtenerHistorialFiltrado(
                 documento, fecha, sala, puesto);
 
         model.addAttribute("historial", historial);
+        model.addAttribute("esAdministrador", administrador);
         return "views/HistoryViewerGUI";
     }
 }
