@@ -71,6 +71,9 @@ public class RoomStatusManager {
         Optional<Computador> pcOpt = computadorRepository.findById(new ComputadorId(idSala, numComputador));
         if (pcOpt.isPresent()) {
             Computador pc = pcOpt.get();
+            if (pc.getSala().getDisponibilidad() == DisponibilidadSala.MANTENIMIENTO) {
+                return;
+            }
             if (pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO) {
                 Optional<ReservaComputador> reservaOpt = reservaComputadorRepository.findByComputadorAndHoraFinIsNull(pc);
                 if (reservaOpt.isPresent()) {
@@ -83,6 +86,40 @@ public class RoomStatusManager {
             computadorRepository.save(pc);
         }
     }
+    @Transactional
+    public void cambiarEstadoSala(String idSala, DisponibilidadSala nuevoEstado) {
+        Optional<Sala> salaOpt = salaRepository.findById(idSala);
+        if (salaOpt.isPresent()) {
+            Sala sala = salaOpt.get();
+            List<Computador> equipos = computadorRepository.findBySalaIdSalaOrderByNumComputadorAsc(idSala);
+
+            if (nuevoEstado == DisponibilidadSala.MANTENIMIENTO) {
+                for (Computador pc : equipos) {
+                    if (pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO) {
+                        Optional<ReservaComputador> reservaOpt = reservaComputadorRepository.findByComputadorAndHoraFinIsNull(pc);
+                        if (reservaOpt.isPresent()) {
+                            ReservaComputador reserva = reservaOpt.get();
+                            reserva.setHoraFin(LocalTime.now());
+                            reservaComputadorRepository.save(reserva);
+                        }
+                    }
+                    pc.setDisponibilidad(DisponibilidadComputador.MANTENIMIENTO);
+                    computadorRepository.save(pc);
+                }
+            } else if (nuevoEstado == DisponibilidadSala.DISPONIBLE) {
+                for (Computador pc : equipos) {
+                    if (pc.getDisponibilidad() == DisponibilidadComputador.MANTENIMIENTO) {
+                        pc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
+                        computadorRepository.save(pc);
+                    }
+                }
+            }
+
+            sala.setDisponibilidad(nuevoEstado);
+            salaRepository.save(sala);
+        }
+    }
+
 
     public List<Computador> obtenerEquiposSinMantenimiento() {
         return computadorRepository.findByDisponibilidadNotOrderBySalaIdSalaAscNumComputadorAsc(

@@ -108,7 +108,7 @@ class RoomStatusManagerTest {
 
     @Test
     void noHabilitaSalaAntesDeLaHoraProgramada() {
-        ReservaSala reserva = crearReservaSala(EstadoReservaSala.RESERVADA, LocalTime.now().plusMinutes(3), Set.of());
+        ReservaSala reserva = crearReservaSala(EstadoReservaSala.RESERVADA, LocalTime.MAX, Set.of());
         configurarContextoSala(Optional.of(reserva));
 
         assertEquals("esperando_responsable", roomStatusManager.procesarIngresoOSalida(crearSolicitud("INGRESO", "79845120")));
@@ -117,7 +117,7 @@ class RoomStatusManagerTest {
 
     @Test
     void habilitaReservaYOcupaSalaCuandoLlegaElDocente() {
-        ReservaSala reserva = crearReservaSala(EstadoReservaSala.RESERVADA, LocalTime.now().minusMinutes(2), Set.of());
+        ReservaSala reserva = crearReservaSala(EstadoReservaSala.RESERVADA, LocalTime.MIN, Set.of());
         configurarContextoSala(Optional.of(reserva));
         when(usuarioRepository.findById("79845120")).thenReturn(Optional.of(docente));
 
@@ -376,6 +376,62 @@ class RoomStatusManagerTest {
 
         assertEquals("salida_registrada", respuesta);
         assertEquals(DisponibilidadComputador.DISPONIBLE, pc.getDisponibilidad());
+    }
+    @Test
+    void noCambiaEstadoDeComputadorSiLaSalaEstaEnMantenimiento() {
+        sala.setDisponibilidad(DisponibilidadSala.MANTENIMIENTO);
+        when(computadorRepository.findById(new ComputadorId("SALA-201", 4))).thenReturn(Optional.of(pc));
+
+        roomStatusManager.cambiarEstadoComputador("SALA-201", 4, DisponibilidadComputador.OCUPADO);
+
+        assertEquals(DisponibilidadComputador.DISPONIBLE, pc.getDisponibilidad());
+        verify(computadorRepository, never()).save(any());
+    }
+
+    @Test
+    void ponerSalaEnMantenimientoCierraSesionesYPoneTodosLosEquiposEnMantenimiento() {
+        pc.setDisponibilidad(DisponibilidadComputador.OCUPADO);
+        ReservaComputador reservaActiva = new ReservaComputador();
+        reservaActiva.setComputador(pc);
+
+        Computador pcLibre = new Computador();
+        pcLibre.setSala(sala);
+        pcLibre.setNumComputador(5);
+        pcLibre.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
+
+        when(salaRepository.findById("SALA-201")).thenReturn(Optional.of(sala));
+        when(computadorRepository.findBySalaIdSalaOrderByNumComputadorAsc("SALA-201"))
+                .thenReturn(List.of(pc, pcLibre));
+        when(reservaComputadorRepository.findByComputadorAndHoraFinIsNull(pc))
+                .thenReturn(Optional.of(reservaActiva));
+
+        roomStatusManager.cambiarEstadoSala("SALA-201", DisponibilidadSala.MANTENIMIENTO);
+
+        assertEquals(DisponibilidadSala.MANTENIMIENTO, sala.getDisponibilidad());
+        assertEquals(DisponibilidadComputador.MANTENIMIENTO, pc.getDisponibilidad());
+        assertEquals(DisponibilidadComputador.MANTENIMIENTO, pcLibre.getDisponibilidad());
+        assertNotNull(reservaActiva.getHoraFin());
+    }
+
+    @Test
+    void habilitarSalaDisponibleReactivaEquiposQueEstabanEnMantenimiento() {
+        sala.setDisponibilidad(DisponibilidadSala.MANTENIMIENTO);
+        pc.setDisponibilidad(DisponibilidadComputador.MANTENIMIENTO);
+
+        Computador pcOcupado = new Computador();
+        pcOcupado.setSala(sala);
+        pcOcupado.setNumComputador(5);
+        pcOcupado.setDisponibilidad(DisponibilidadComputador.OCUPADO);
+
+        when(salaRepository.findById("SALA-201")).thenReturn(Optional.of(sala));
+        when(computadorRepository.findBySalaIdSalaOrderByNumComputadorAsc("SALA-201"))
+                .thenReturn(List.of(pc, pcOcupado));
+
+        roomStatusManager.cambiarEstadoSala("SALA-201", DisponibilidadSala.DISPONIBLE);
+
+        assertEquals(DisponibilidadSala.DISPONIBLE, sala.getDisponibilidad());
+        assertEquals(DisponibilidadComputador.DISPONIBLE, pc.getDisponibilidad());
+        assertEquals(DisponibilidadComputador.OCUPADO, pcOcupado.getDisponibilidad());
     }
 
 }
