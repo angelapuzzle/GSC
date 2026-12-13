@@ -1,5 +1,8 @@
 package com.gsc.gsc.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
@@ -8,19 +11,28 @@ import java.time.LocalTime;
 public class RoomBookingDto {
 
     private Long idReserva;
+
+    @NotBlank(message = "Debe ingresar el ID de la sala.")
     private String idSala;
+
+    @NotBlank(message = "Debe ingresar el serial o ID del usuario.")
     private String serialIdentidad;
 
+    @NotNull(message = "La fecha es obligatoria.")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate fecha;
 
+    @NotNull(message = "La hora de inicio es obligatoria.")
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
     private LocalTime horaInicio;
 
+    @NotNull(message = "La hora de fin es obligatoria.")
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
     private LocalTime horaFin;
 
     private String serialesInvitados;
+
+    @Size(max = 500, message = "Los comentarios no pueden superar los 500 caracteres.")
     private String comentarios;
 
     public RoomBookingDto() {
