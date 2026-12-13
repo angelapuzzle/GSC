@@ -47,14 +47,17 @@ public class HistoryController {
         if (historial != null) {
             if (documento != null && !documento.isBlank()) {
                 String busqueda = documento.trim().toLowerCase();
-                historial = historial.stream()
-                        .filter(reg -> reg.getUsuario() != null && (
-                                (esAdmin && reg.getUsuario().getSerialIdentidad() != null &&
-                                 reg.getUsuario().getSerialIdentidad().toLowerCase().contains(busqueda)) ||
-                                (reg.getUsuario().getNombreCompleto() != null &&
-                                 reg.getUsuario().getNombreCompleto().toLowerCase().contains(busqueda))
-                        ))
-                        .collect(Collectors.toList());
+                historial = historial.stream().filter(reg -> {
+                    if (reg.getUsuario() == null) {
+                        return false;
+                    }
+                    boolean coincideNombre = reg.getUsuario().getNombreCompleto() != null
+                            && reg.getUsuario().getNombreCompleto().toLowerCase().contains(busqueda);
+                    boolean coincideDocumento = esAdmin
+                            && reg.getUsuario().getSerialIdentidad() != null
+                            && reg.getUsuario().getSerialIdentidad().toLowerCase().contains(busqueda);
+                    return coincideNombre || coincideDocumento;
+                }).collect(Collectors.toList());
             }
 
             if (sala != null && !sala.isBlank()) {
