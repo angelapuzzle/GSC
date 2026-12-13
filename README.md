@@ -46,6 +46,9 @@ docker compose build
 En la ventana de consola ejecutar:
 ```docker compose up```
 
+### Usar la aplicación
+Para usar la aplicación se abre en los navegadores `http://[example.com]:8080/` y se inicia sesión ya sea con un usuario de administración o con un usuario de sala, el sistema automáticamente redirigirá a la página correcta en base al rol.
+
 ### Entorno de desarrollo
 Para el entorno de desarrollo puede ser conveniente usar JDK-17 fuera de Docker, en especial para la ejecución de pruebas
 En la ventana de consola ejecutar:
@@ -53,6 +56,15 @@ En la ventana de consola ejecutar:
 docker compose up -d postgres
 ./mvnw {args}
 ```
+
+### Pruebas en el entorno de desarrollo
+Para ejecutar las pruebas unitarias se usa el perfil `test`
+```console
+docker compose up -d postgres
+./mvnw test
+```
+
+Se puede revisar el coverage de código después de ejecutar las pruebas unitarias abriendo `target\site\jacoco\index.html` en el navegador.
 
 ### Credenciales preconfiguradas
 
@@ -70,17 +82,12 @@ docker compose up -d postgres
 
 ## Uso de IA
 
-(Laura y Angela): Se utilizó inteligencia artificial generativa para generar el esquema de archivos inicial para el proyecto (incluyendo el pom.xml), posteriormente se utilizó para investigar a fondo como implementar cada sección en Spring Boot, sin embargo la mayoría de código fue escrito a mano utilizando a la IA para revisar la correcta escritura e implementación.
+Durante el desarrollo del proyecto se usó inteligencia artificial generativa (Gemini) como herramienta de apoyo. Se empleó para generar el esquema de archivos inicial del proyecto (incluyendo el pom.xml) y, posteriormente, para investigar a fondo cómo implementar cada sección en spring boot, sin embargo, la mayoría del código fue escrito manualmente utilizando la IA para revisar la correcta sintaxis e implementación. Además, se utilizó ChatGPT como apoyo para analizar y depurar el módulo de historial de salas, revisar cambios en RoomHistoryService, RoomHistoryController y RoomHistoryGUI.html, y diseñar o ajustar pruebas de RoomHistoryServiceTest y RoomHistoryControllerTest. Las sugerencias se contrastaron con el código y se validaron mediante pruebas automatizadas.
 
-(Todos los demás): Ni idea.
-
-## Crimenes de lesa humanidad
-
-No quieren saber como se ve el historial de commits de este proyecto, no hay ninguna consistencia respecto a como se estructuraron las ramas, no hay suficiente trazabilidad, y para lo que se entregó en la segunda entrega (23 de Noviembre de 2026) Ángela hizo el crimen de eliminar la rama de main y reemplazarla con (lo que sea que es esto) con tal de poder arreglar el desastre que se hizo uniendo el trabajo de todos.
-
-Incluso subir este README ya es un crimen por que técnicamente estoy haciendo commits directos a main.
-
-De consolación tomen un gato con café: 🐈☕
+## Gatito Veterano de Guerra
+Este es Walter, es un gatito que sobrevivió a todo el proceso de creación de este proyecto hasta el día de hoy.
+🐈☕
+Todos amamos a Walter.
 
 ## Equipo de Desarrollo
 
