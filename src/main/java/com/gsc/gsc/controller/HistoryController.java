@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,21 +33,27 @@ public class HistoryController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam(required = false) String sala,
             @RequestParam(required = false) Integer puesto,
+            Authentication authentication,
             Model model) {
 
+        boolean administrador = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
         List<ReservaComputador> historial = historyRegistryService.obtenerHistorial(fecha);
 
         if (historial != null) {
             if (documento != null && !documento.isBlank()) {
                 String busqueda = documento.trim().toLowerCase();
-                historial = historial.stream()
-                        .filter(reg -> reg.getUsuario() != null && (
-                                (reg.getUsuario().getSerialIdentidad() != null &&
-                                 reg.getUsuario().getSerialIdentidad().toLowerCase().contains(busqueda)) ||
-                                (reg.getUsuario().getNombreCompleto() != null &&
-                                 reg.getUsuario().getNombreCompleto().toLowerCase().contains(busqueda))
-                        ))
-                        .collect(Collectors.toList());
+                historial = historial.stream().filter(reg -> {
+                    if (reg.getUsuario() == null) {
+                        return false;
+                    }
+                    boolean coincideNombre = reg.getUsuario().getNombreCompleto() != null
+                            && reg.getUsuario().getNombreCompleto().toLowerCase().contains(busqueda);
+                    boolean coincideDocumento = administrador
+                            && reg.getUsuario().getSerialIdentidad() != null
+                            && reg.getUsuario().getSerialIdentidad().toLowerCase().contains(busqueda);
+                    return coincideNombre || coincideDocumento;
+                }).collect(Collectors.toList());
             }
 
             if (fecha != null && !fecha.toString().isBlank()) {
@@ -71,6 +78,7 @@ public class HistoryController {
         }
 
         model.addAttribute("historial", historial);
+        model.addAttribute("esAdministrador", administrador);
         return "views/HistoryViewerGUI";
     }
 }
