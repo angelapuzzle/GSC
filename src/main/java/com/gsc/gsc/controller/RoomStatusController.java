@@ -5,6 +5,7 @@ import com.gsc.gsc.model.AppUser;
 import com.gsc.gsc.model.Computador;
 import com.gsc.gsc.model.Sala;
 import com.gsc.gsc.model.enums.DisponibilidadComputador;
+import com.gsc.gsc.model.enums.DisponibilidadSala;
 import com.gsc.gsc.service.AppUserAuthService;
 import com.gsc.gsc.service.RoomStatusManager;
 import org.springframework.stereotype.Controller;
@@ -97,6 +98,15 @@ public class RoomStatusController {
         model.addAttribute("totalEquipos", equipos.size());
         model.addAttribute("totalDisponibles", roomStatusManager.contarPorEstado(equipos, DisponibilidadComputador.DISPONIBLE));
         model.addAttribute("totalOcupados", roomStatusManager.contarPorEstado(equipos, DisponibilidadComputador.OCUPADO));
+        
+        Sala salaSeleccionada = null;
+        for (Sala s : salas) {
+            if (s.getIdSala().equals(idSala)) {
+                salaSeleccionada = s;
+                break;
+            }
+        }
+        model.addAttribute("salaSeleccionada", salaSeleccionada);
 
         return "views/RoomMonitoringGUI";
     }
@@ -111,4 +121,14 @@ public class RoomStatusController {
         roomStatusManager.cambiarEstadoComputador(idSala, numComputador, nuevoEstado);
         return "redirect:/sala/monitoreo?idSala=" + idSala;
     }
+    
+    @PostMapping("/cambiar-estado-sala")
+    public String cambiarEstadoSala(
+            @RequestParam("idSala") String idSala,
+            @RequestParam("nuevoEstado") DisponibilidadSala nuevoEstado) {
+
+        roomStatusManager.cambiarEstadoSala(idSala, nuevoEstado);
+        return "redirect:/sala/monitoreo?idSala=" + idSala;
+    }
+
 }
