@@ -39,6 +39,8 @@ public class RoomStatusManager {
 
     private final ReservaSalaRepository reservaSalaRepository;
 
+    private final java.util.Map<String, String> ocupacionInvitados = new java.util.concurrent.ConcurrentHashMap<>();
+
     RoomStatusManager(ComputadorRepository computadorRepository, UsuarioRepository usuarioRepository, ReservaComputadorRepository reservaComputadorRepository, SalaRepository salaRepository, ReservaSalaRepository reservaSalaRepository) {
         this.computadorRepository = computadorRepository;
         this.usuarioRepository = usuarioRepository;
@@ -82,6 +84,7 @@ public class RoomStatusManager {
                     reservaComputadorRepository.save(reserva);
                 }
             }
+            ocupacionInvitados.remove(idSala + "::SEP::" + numComputador);
             pc.setDisponibilidad(nuevoEstado);
             computadorRepository.save(pc);
         }
@@ -103,6 +106,7 @@ public class RoomStatusManager {
                             reservaComputadorRepository.save(reserva);
                         }
                     }
+                    ocupacionInvitados.remove(idSala + "::SEP::" + pc.getNumComputador());
                     pc.setDisponibilidad(DisponibilidadComputador.MANTENIMIENTO);
                     computadorRepository.save(pc);
                 }
@@ -172,6 +176,9 @@ public class RoomStatusManager {
             if (usuarioOpt.isPresent() && reservaComputadorRepository.existsByUsuarioAndHoraFinIsNull(usuarioOpt.get())) {
                 return "no_admitido";
             }
+            if (usuarioOpt.isEmpty() && ocupacionInvitados.containsValue(documento)) {
+                return "no_admitido";
+            }
 
             if (reservaSalaOpt.isPresent()) {
                 ReservaSala reservaSala = reservaSalaOpt.get();
@@ -211,6 +218,8 @@ public class RoomStatusManager {
                     reserva.setUsuario(usuarioOpt.get());
                     reserva.setComputador(pc);
                     reservaComputadorRepository.save(reserva);
+                }else if (usuarioOpt.isEmpty()) {
+                    ocupacionInvitados.put(idSala + "::SEP::" + numComputador, documento);
                 }
 
                 return "bienvenido";
@@ -243,13 +252,17 @@ public class RoomStatusManager {
 
             Optional<Usuario> usuarioOpt = usuarioRepository.findById(documento);
             if (usuarioOpt.isEmpty()) {
-                if (reservaSalaOpt.isPresent() && pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO) {
+                String clavePc = idSala + "::SEP::" + numComputador;
+                String invitadoAsignado = ocupacionInvitados.get(clavePc);
+                if (pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO && documento.equals(invitadoAsignado)) {
+                    ocupacionInvitados.remove(clavePc);
                     pc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
                     computadorRepository.save(pc);
                     return "salida_registrada";
                 }
                 return "salida_no_registrada";
             }
+
 
             Usuario usuario = usuarioOpt.get();
 
@@ -347,6 +360,7 @@ public class RoomStatusManager {
                 reservaPc.setHoraFin(ahora);
                 reservaComputadorRepository.save(reservaPc);
             }
+            ocupacionInvitados.remove(idSala + "::SEP::" + pc.getNumComputador());
             pc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
             computadorRepository.save(pc);
         }

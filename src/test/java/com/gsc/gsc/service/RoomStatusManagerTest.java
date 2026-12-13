@@ -136,6 +136,20 @@ class RoomStatusManagerTest {
         assertEquals("bienvenido", roomStatusManager.procesarIngresoOSalida(crearSolicitud("INGRESO", "1018492310")));
         assertEquals(DisponibilidadComputador.OCUPADO, pc.getDisponibilidad());
         verify(usuarioRepository, never()).save(any());
+        Computador otroPc = new Computador();
+        otroPc.setSala(sala);
+        otroPc.setNumComputador(5);
+        otroPc.setDisponibilidad(DisponibilidadComputador.DISPONIBLE);
+        when(computadorRepository.findById(new ComputadorId("SALA-201", 5))).thenReturn(Optional.of(otroPc));
+
+        AsignacionPcDto segundoIngreso = new AsignacionPcDto();
+        segundoIngreso.setTipoAccion("INGRESO");
+        segundoIngreso.setDocumento("1018492310");
+        segundoIngreso.setEquipoSeleccionado("SALA-201::SEP::5");
+
+        assertEquals("no_admitido", roomStatusManager.procesarIngresoOSalida(segundoIngreso));
+        assertEquals(DisponibilidadComputador.DISPONIBLE, otroPc.getDisponibilidad());
+
     }
     @Test
     void rechazaPersonaQueNoEstaEnLaListaDeInvitados() {
@@ -361,22 +375,27 @@ class RoomStatusManagerTest {
         assertEquals(1, roomStatusManager.obtenerEquiposDeSalaActualPorEstado(
                 auxAdmin, DisponibilidadComputador.DISPONIBLE).size());
     }
-        @Test
-    void salidaDeInvitadoExternoConReservaDeSalaLiberaElEquipo() {
-        pc.setDisponibilidad(DisponibilidadComputador.OCUPADO);
+    @Test
+    void salidaDeInvitadoExternoSoloLiberaElEquipoQueOcupo() {
         ReservaSala reservaSala = crearReservaSala(
                 EstadoReservaSala.EN_CURSO,
                 LocalTime.now().minusMinutes(15),
-                Set.of("1018492310")
+                Set.of("1018492310", "20231045")
         );
         configurarContextoSala(Optional.of(reservaSala));
         when(usuarioRepository.findById("1018492310")).thenReturn(Optional.empty());
+        when(usuarioRepository.findById("20231045")).thenReturn(Optional.empty());
 
-        String respuesta = roomStatusManager.procesarIngresoOSalida(crearSolicitud("SALIDA", "1018492310"));
+        assertEquals("bienvenido", roomStatusManager.procesarIngresoOSalida(crearSolicitud("INGRESO", "1018492310")));
+        assertEquals(DisponibilidadComputador.OCUPADO, pc.getDisponibilidad());
 
-        assertEquals("salida_registrada", respuesta);
+        assertEquals("salida_no_registrada", roomStatusManager.procesarIngresoOSalida(crearSolicitud("SALIDA", "20231045")));
+        assertEquals(DisponibilidadComputador.OCUPADO, pc.getDisponibilidad());
+
+        assertEquals("salida_registrada", roomStatusManager.procesarIngresoOSalida(crearSolicitud("SALIDA", "1018492310")));
         assertEquals(DisponibilidadComputador.DISPONIBLE, pc.getDisponibilidad());
     }
+
     @Test
     void noCambiaEstadoDeComputadorSiLaSalaEstaEnMantenimiento() {
         sala.setDisponibilidad(DisponibilidadSala.MANTENIMIENTO);
@@ -389,8 +408,12 @@ class RoomStatusManagerTest {
     }
 
     @Test
-    void ponerSalaEnMantenimientoCierraSesionesYPoneTodosLosEquiposEnMantenimiento() {
-        pc.setDisponibilidad(DisponibilidadComputador.OCUPADO);
+    void ponerSalaEnMantenimientoCierraSesionesYPermiteReingresoDeInvitadoAlHabilitar() {
+        ReservaSala reservaSala = crearReservaSala(EstadoReservaSala.EN_CURSO, LocalTime.now().minusMinutes(10), Set.of("1018492310"));
+        configurarContextoSala(Optional.of(reservaSala));
+        when(usuarioRepository.findById("1018492310")).thenReturn(Optional.empty());
+        assertEquals("bienvenido", roomStatusManager.procesarIngresoOSalida(crearSolicitud("INGRESO", "1018492310")));
+
         ReservaComputador reservaActiva = new ReservaComputador();
         reservaActiva.setComputador(pc);
 
@@ -411,6 +434,9 @@ class RoomStatusManagerTest {
         assertEquals(DisponibilidadComputador.MANTENIMIENTO, pc.getDisponibilidad());
         assertEquals(DisponibilidadComputador.MANTENIMIENTO, pcLibre.getDisponibilidad());
         assertNotNull(reservaActiva.getHoraFin());
+
+        roomStatusManager.cambiarEstadoSala("SALA-201", DisponibilidadSala.DISPONIBLE);
+        assertEquals("bienvenido", roomStatusManager.procesarIngresoOSalida(crearSolicitud("INGRESO", "1018492310")));
     }
 
     @Test
@@ -433,5 +459,23 @@ class RoomStatusManagerTest {
         assertEquals(DisponibilidadComputador.DISPONIBLE, pc.getDisponibilidad());
         assertEquals(DisponibilidadComputador.OCUPADO, pcOcupado.getDisponibilidad());
     }
+
+    @Test
+    void rechazaSalidaDePersonaNoInvitadaEnReservaDeSala() {
+        pc.setDisponibilidad(DisponibilidadComputador.OCUPADO);
+        ReservaSala reservaSala = crearReservaSala(
+                EstadoReservaSala.EN_CURSO,
+                LocalTime.now().minusMinutes(15),
+                Set.of("1018492310")
+        );
+        configurarContextoSala(Optional.of(reservaSala));
+        when(usuarioRepository.findById("99999999")).thenReturn(Optional.empty());
+
+        String respuesta = roomStatusManager.procesarIngresoOSalida(crearSolicitud("SALIDA", "99999999"));
+
+        assertEquals("salida_no_registrada", respuesta);
+        assertEquals(DisponibilidadComputador.OCUPADO, pc.getDisponibilidad());
+    }
+
 
 }
