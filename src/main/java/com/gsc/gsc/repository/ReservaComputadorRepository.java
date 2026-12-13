@@ -29,7 +29,8 @@ public interface ReservaComputadorRepository extends JpaRepository<ReservaComput
               AND (:fecha IS NULL OR r.fecha = :fecha)
               AND (:sala IS NULL OR :sala = '' OR LOWER(s.idSala) LIKE LOWER(CONCAT('%', :sala, '%')))
               AND (:puesto IS NULL OR c.numComputador = :puesto)
-              AND (:estado IS NULL OR :estado = '' OR LOWER(r.estado) LIKE LOWER(CONCAT('%', :estado, '%')))
+              AND (:estado IS NULL OR :estado = '' OR
+                   CASE WHEN r.horaFin IS NULL THEN 'En curso' ELSE 'Finalizada' END = :estado)
             ORDER BY r.fecha DESC, r.horaInicio DESC
             """)
     List<ReservaComputador> filtrarHistorial(

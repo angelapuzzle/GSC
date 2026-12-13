@@ -19,17 +19,18 @@ public class HistoryRegistryService {
     }
 
     public List<ReservaComputador> obtenerHistorial(LocalDate fecha) {
-        return reservaComputadorRepository.filtrarHistorial(null, fecha, null, null);
+        return reservaComputadorRepository.filtrarHistorial(null, fecha, null, null, null);
     }
 
     public List<ReservaComputador> obtenerHistorialFiltrado(
             String documento,
             LocalDate fecha,
             String sala,
-            Integer puesto) {
+            Integer puesto,
+            String estado) {
         String docLimpio = (documento != null && !documento.isBlank()) ? documento.trim() : null;
         String salaLimpia = (sala != null && !sala.isBlank()) ? sala.trim() : null;
-        return reservaComputadorRepository.filtrarHistorial(docLimpio, fecha, salaLimpia, puesto);
+        return reservaComputadorRepository.filtrarHistorial(docLimpio, fecha, salaLimpia, puesto, estado);
     }
 
     public Optional<ReservaComputador> obtenerPorId(Long idReserva) {
