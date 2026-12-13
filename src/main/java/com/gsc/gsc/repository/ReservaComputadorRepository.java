@@ -26,7 +26,7 @@ public interface ReservaComputadorRepository extends JpaRepository<ReservaComput
             WHERE (:documento IS NULL OR :documento = '' OR
                    LOWER(u.serialIdentidad) LIKE LOWER(CONCAT('%', :documento, '%')) OR
                    LOWER(CONCAT(u.nombre, ' ', u.apellido)) LIKE LOWER(CONCAT('%', :documento, '%')))
-              AND (:fecha IS NULL OR r.fecha = :fecha)
+              AND (r.fecha = COALESCE(:fecha, r.fecha))
               AND (:sala IS NULL OR :sala = '' OR LOWER(s.idSala) LIKE LOWER(CONCAT('%', :sala, '%')))
               AND (:puesto IS NULL OR c.numComputador = :puesto)
               AND (:estado IS NULL OR :estado = '' OR
