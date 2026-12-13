@@ -345,8 +345,8 @@ public class RoomStatusManager {
             liberarComputadoresOcupadosDeSala(sala.getIdSala(), ahora);
         }
     }
-
-    private void liberarComputadoresOcupadosDeSala(String idSala, LocalTime ahora) {
+    @Transactional
+    public void liberarComputadoresOcupadosDeSala(String idSala, LocalTime ahora) {
         List<Computador> equiposOcupados = computadorRepository
                 .findBySalaIdSalaAndDisponibilidadOrderByNumComputadorAsc(
                         idSala,

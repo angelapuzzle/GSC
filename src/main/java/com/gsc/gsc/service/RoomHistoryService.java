@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -24,12 +25,14 @@ public class RoomHistoryService {
     private final ReservaSalaRepository reservaSalaRepository;
     private final SalaRepository salaRepository;
     private final ComputadorRepository computadorRepository;
+    private final RoomStatusManager roomStatusManager;
 
     public RoomHistoryService(ReservaSalaRepository reservaSalaRepository, SalaRepository salaRepository,
-                              ComputadorRepository computadorRepository) {
+                              ComputadorRepository computadorRepository, RoomStatusManager roomStatusManager) {
         this.reservaSalaRepository = reservaSalaRepository;
         this.salaRepository = salaRepository;
         this.computadorRepository = computadorRepository;
+        this.roomStatusManager = roomStatusManager;
     }
 
     @Transactional(readOnly = true)
@@ -107,17 +110,13 @@ public class RoomHistoryService {
         }
 
         if (estado == EstadoReservaSala.FINALIZADA) {
-            List<Computador> computadores = computadorRepository.findBySalaIdSalaOrderByNumComputadorAsc(idSala);
-            computadores.stream()
-                    .filter(computador -> computador.getDisponibilidad() != DisponibilidadComputador.MANTENIMIENTO)
-                    .forEach(computador -> computador.setDisponibilidad(DisponibilidadComputador.DISPONIBLE));
-            computadorRepository.saveAll(computadores);
+            roomStatusManager.liberarComputadoresOcupadosDeSala(idSala, LocalTime.now());
         }
     }
 
     private boolean reservaEstaActivaAhora(ReservaSala reserva) {
         LocalDateTime ahora = LocalDateTime.now();
-        LocalDateTime inicio = reserva.getFecha().atTime(reserva.getHoraInicio());
+        LocalDateTime inicio = reserva.getFecha().atTime(reserva.getHoraInicio()).minusMinutes(5);
         LocalDateTime fin = reserva.getFecha().atTime(reserva.getHoraFin());
         return !ahora.isBefore(inicio) && ahora.isBefore(fin);
     }
