@@ -30,7 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @DataJpaTest
-@Import(RoomHistoryService.class)
+@Import({RoomHistoryService.class, RoomStatusManager.class})
 class RoomHistoryServiceTest {
 
     @Autowired
@@ -187,7 +187,7 @@ class RoomHistoryServiceTest {
         when(salaRepository.findById("SALA-INEXISTENTE")).thenReturn(Optional.empty());
 
         RoomHistoryService service = new RoomHistoryService(
-                reservaSalaRepository, salaRepository, mock(ComputadorRepository.class));
+                reservaSalaRepository, salaRepository, mock(ComputadorRepository.class), mock(RoomStatusManager.class));
 
         assertThatThrownBy(() -> service.actualizar(1L, EstadoReservaSala.CANCELADA, null))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -283,4 +283,17 @@ class RoomHistoryServiceTest {
                 .setParameter("numero", numero)
                 .getSingleResult();
     }
+    @Test
+    void obtieneSalasOrdenadasYLiberaSalaSiSeCancelaDentroDeLosCincoMinutosPrevios() {
+        Long id = crearReserva("1000000011", "Elena", "Castro", null,
+                LocalDate.now(), LocalTime.now().plusMinutes(3), LocalTime.now().plusHours(1));
+        establecerDisponibilidadSala("SALA-1", DisponibilidadSala.OCUPADA);
+
+        assertThat(roomHistoryService.obtenerSalas()).containsExactly("SALA-1");
+
+        roomHistoryService.actualizar(id, EstadoReservaSala.CANCELADA, "Cancelada 3 min antes");
+
+        assertThat(obtenerDisponibilidadSala("SALA-1")).isEqualTo(DisponibilidadSala.DISPONIBLE);
+    }
+
 }
