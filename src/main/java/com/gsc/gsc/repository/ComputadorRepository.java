@@ -16,4 +16,13 @@ public interface ComputadorRepository extends JpaRepository<Computador, Computad
         DisponibilidadComputador disponibilidad
     );
     List<Computador> findBySalaIdSalaOrderByNumComputadorAsc(String idSala);
+
+    List<Computador> findBySalaIdSalaAndDisponibilidadOrderByNumComputadorAsc(
+        String idSala,
+        DisponibilidadComputador disponibilidad
+    );
+
+    List<Computador> findByDisponibilidadOrderBySalaIdSalaAscNumComputadorAsc(
+        DisponibilidadComputador disponibilidad
+    );
 }
