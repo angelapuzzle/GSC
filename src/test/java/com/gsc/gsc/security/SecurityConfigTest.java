@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = SecurityConfigTest.DummyController.class)
@@ -40,9 +39,6 @@ class SecurityConfigTest {
 
         @GetMapping("/sala/registro")
         String registro() { return "ok"; }
-
-        @GetMapping("/sala/seleccionar")
-        String seleccionar() { return "ok"; }
 
         @GetMapping("/historial/resumen")
         String historial() { return "ok"; }
@@ -71,33 +67,12 @@ class SecurityConfigTest {
     }
 
     @Test
-    @WithAnonymousUser
-    void salaSeleccionarShouldRedirectToLoginForAnonymous() throws Exception {
-        mockMvc.perform(get("/sala/seleccionar"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
-    }
-
-    @Test
     @WithMockUser(roles = "USER")
     void salaRegistroShouldReturn200ForUser() throws Exception {
         mockMvc.perform(get("/sala/registro"))
                 .andExpect(status().isOk());
     }
 
-    @Test
-    @WithMockUser(roles = "USER")
-    void salaSeleccionarShouldReturn403ForUser() throws Exception {
-        mockMvc.perform(get("/sala/seleccionar"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(roles = "MONITOR")
-    void salaSeleccionarShouldReturn200ForMonitor() throws Exception {
-        mockMvc.perform(get("/sala/seleccionar"))
-                .andExpect(status().isOk());
-    }
 
     @Test
     @WithMockUser(roles = "MONITOR")
@@ -108,8 +83,8 @@ class SecurityConfigTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void salaSeleccionarShouldReturn200ForAdmin() throws Exception {
-        mockMvc.perform(get("/sala/seleccionar"))
+    void historialShouldReturn200ForAdmin() throws Exception {
+        mockMvc.perform(get("/historial/resumen"))
                 .andExpect(status().isOk());
     }
 

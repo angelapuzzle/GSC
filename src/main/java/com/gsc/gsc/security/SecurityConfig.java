@@ -63,7 +63,7 @@ public class SecurityConfig {
                 
                 .requestMatchers("/sala/registro", "/sala/registrar").hasAnyRole("USER", "ADMIN")
                 
-                .requestMatchers("/sala/seleccionar", "/sala/monitoreo").hasAnyRole("MONITOR", "ADMIN")
+                .requestMatchers("/sala/monitoreo").hasAnyRole("MONITOR", "ADMIN")
 
                 .requestMatchers("/sala/reservas").hasAnyRole("MONITOR", "ADMIN")
 
