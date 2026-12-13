@@ -111,25 +111,39 @@ class HistoryComputadorTest {
     }
 
     @Test
+    @DisplayName("Servicio: obtenerHistorial delega consulta por fecha al repositorio")
+    void testObtenerHistorialPorFecha() {
+        LocalDate fecha = LocalDate.of(2026, 12, 12);
+        when(reservaComputadorRepository.filtrarHistorial(null, fecha, null, null, null))
+                .thenReturn(List.of(reservaActiva));
+
+        List<ReservaComputador> resultado = historyRegistryService.obtenerHistorial(fecha);
+
+        assertEquals(1, resultado.size());
+        assertEquals(1L, resultado.get(0).getIdReserva());
+        verify(reservaComputadorRepository, times(1)).filtrarHistorial(null, fecha, null, null, null);
+    }
+
+    @Test
     @DisplayName("Servicio: obtenerHistorialFiltrado normaliza espacios y delega filtros al repositorio")
     void testObtenerHistorialFiltradoDelegacionRepositorio() {
         LocalDate fecha = LocalDate.of(2026, 12, 12);
-        when(reservaComputadorRepository.filtrarHistorial("102030", fecha, "SALA-1", 4, null))
+        when(reservaComputadorRepository.filtrarHistorial("102030", fecha, "SALA-1", 4, "ACTIVO"))
                 .thenReturn(List.of(reservaActiva));
 
         List<ReservaComputador> resultado = historyRegistryService.obtenerHistorialFiltrado(
-                "  102030  ", fecha, "  SALA-1 ", 4, null);
+                "  102030  ", fecha, "  SALA-1 ", 4, "ACTIVO");
 
         assertEquals(1, resultado.size());
         assertEquals("Juan Perez", resultado.get(0).getUsuario().getNombreCompleto());
         verify(reservaComputadorRepository, times(1))
-                .filtrarHistorial("102030", fecha, "SALA-1", 4, null);
+                .filtrarHistorial("102030", fecha, "SALA-1", 4, "ACTIVO");
     }
 
     @Test
-    @DisplayName("Servicio: obtenerHistorialFiltrado convierte cadenas vacias en null para el repositorio")
+    @DisplayName("Servicio: obtenerHistorialFiltrado convierte documento y sala vacios en null para el repositorio")
     void testObtenerHistorialFiltradoCadenasVacias() {
-        when(reservaComputadorRepository.filtrarHistorial(null, null, null, null, null))
+        when(reservaComputadorRepository.filtrarHistorial(null, null, null, null, "  "))
                 .thenReturn(List.of(reservaActiva, reservaFinalizada));
 
         List<ReservaComputador> resultado = historyRegistryService.obtenerHistorialFiltrado(
@@ -137,7 +151,17 @@ class HistoryComputadorTest {
 
         assertEquals(2, resultado.size());
         verify(reservaComputadorRepository, times(1))
-                .filtrarHistorial(null, null, null, null, null);
+                .filtrarHistorial(null, null, null, null, "  ");
+    }
+
+    @Test
+    @DisplayName("Servicio: obtenerPorId consulta la reserva en el repositorio")
+    void testObtenerPorId() {
+        when(reservaComputadorRepository.findById(1L)).thenReturn(Optional.of(reservaActiva));
+        when(reservaComputadorRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertTrue(historyRegistryService.obtenerPorId(1L).isPresent());
+        assertTrue(historyRegistryService.obtenerPorId(99L).isEmpty());
     }
 
     @Test
@@ -157,7 +181,7 @@ class HistoryComputadorTest {
     @DisplayName("Controlador: verHistorial invoca el servicio con los filtros recibidos y carga el modelo")
     void testVerHistorialControlador() {
         LocalDate fecha = LocalDate.of(2026, 12, 13);
-        when(reservaComputadorRepository.filtrarHistorial("Maria", fecha, "SALA-2", 7, null))
+        when(reservaComputadorRepository.filtrarHistorial(null, fecha, "SALA-2", 7, null))
                 .thenReturn(List.of(reservaFinalizada));
 
         Model model = new ConcurrentModel();
