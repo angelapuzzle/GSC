@@ -9,7 +9,7 @@
     
     <style>
         .history-container {
-            max-width: 1200px;
+            max-width: 1280px;
             width: 95%;
             margin: 40px auto;
             background: white;
@@ -41,7 +41,7 @@
         }
         .campo-filtro {
             flex: 1;
-            min-width: 190px;
+            min-width: 150px;
         }
         .campo-filtro label {
             display: block;
@@ -50,15 +50,16 @@
             font-weight: 600;
             font-size: 14px;
         }
-        .campo-filtro input {
+        .campo-filtro input, .campo-filtro select {
             width: 100%;
             padding: 10px;
             border: 1px solid #d1d5db;
             border-radius: 6px;
             box-sizing: border-box;
             font-size: 14px;
+            background-color: white;
         }
-        .campo-filtro input:focus {
+        .campo-filtro input:focus, .campo-filtro select:focus {
             outline: none;
             border-color: #677d29;
         }
@@ -66,7 +67,7 @@
             background-color: #677d29;
             color: white;
             border: none;
-            padding: 10px 20px;
+            padding: 10px 18px;
             border-radius: 6px;
             font-size: 14px;
             font-weight: bold;
@@ -111,6 +112,7 @@
         .tabla-historial th, .tabla-historial td {
             padding: 12px 14px;
             border-bottom: 1px solid #e5e7eb;
+            vertical-align: middle;
         }
         .tabla-historial tbody tr:hover {
             background-color: #f9fafb;
@@ -121,6 +123,7 @@
             font-size: 12px;
             font-weight: 600;
             display: inline-block;
+            white-space: nowrap;
         }
         .estado-activo {
             background-color: #def7ec;
@@ -131,6 +134,37 @@
             background-color: #f3f4f6;
             color: #4b5563;
             border: 1px solid #d1d5db;
+        }
+        .comentario-form {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            min-width: 220px;
+        }
+        .comentario-input {
+            flex: 1;
+            padding: 6px 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 5px;
+            font-size: 13px;
+        }
+        .comentario-input:focus {
+            outline: none;
+            border-color: #677d29;
+        }
+        .btn-guardar-comentario {
+            background-color: #677d29;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-guardar-comentario:hover {
+            background-color: #526420;
         }
         .sin-registros {
             text-align: center;
@@ -157,20 +191,29 @@
 
         <form class="filtros-form" th:action="@{/historial}" method="get">
             <div class="campo-filtro">
-                <label for="documento">Documento / Usuario:</label>
-                <input type="text" id="documento" name="documento" th:value="${param.documento}" placeholder="Buscar por documento o nombre...">
+                <label for="documento" th:text="${esAdmin ? 'Documento / Usuario:' : 'Usuario:'}">Documento / Usuario:</label>
+                <input type="text" id="documento" name="documento" th:value="${param.documento}" 
+                       th:placeholder="${esAdmin ? 'Buscar por documento o nombre...' : 'Buscar por nombre...'}">
             </div>
-            <div class="campo-filtro">
+            <div class="campo-filtro" style="max-width: 170px;">
                 <label for="fecha">Fecha:</label>
                 <input type="date" id="fecha" name="fecha" th:value="${param.fecha}">
             </div>
-            <div class="campo-filtro" style="max-width: 180px;">
-                <label for="puesto">Sala:</label>
-                <input type="number" id="sala" name="sala" th:value="${param.sala}" placeholder="Ej: Sala-1">
+            <div class="campo-filtro" style="max-width: 150px;">
+                <label for="sala">Sala:</label>
+                <input type="text" id="sala" name="sala" th:value="${param.sala}" placeholder="Ej: SALA-1">
             </div>
-            <div class="campo-filtro" style="max-width: 180px;">
+            <div class="campo-filtro" style="max-width: 150px;">
                 <label for="puesto">N° Computador:</label>
                 <input type="number" id="puesto" name="puesto" th:value="${param.puesto}" placeholder="Ej: 4">
+            </div>
+            <div class="campo-filtro" style="max-width: 160px;">
+                <label for="estado">Estado:</label>
+                <select id="estado" name="estado">
+                    <option value="">Todos</option>
+                    <option value="En curso" th:selected="${param.estado != null and param.estado[0] == 'En curso'}">En curso</option>
+                    <option value="Finalizada" th:selected="${param.estado != null and param.estado[0] == 'Finalizada'}">Finalizada</option>
+                </select>
             </div>
             <div style="display: flex; gap: 8px;">
                 <button type="submit" class="btn-unal">Filtrar</button>
@@ -183,7 +226,7 @@
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Documento</th>
+                        <th th:if="${esAdmin}">Documento</th>
                         <th>Usuario</th>
                         <th>Cargo</th>
                         <th>Sala</th>
@@ -191,18 +234,43 @@
                         <th>Fecha</th>
                         <th>Hora Inicio</th>
                         <th>Hora Fin</th>
-                        <th>Comentarios</th>
                         <th>Estado</th>
+                        <th>Comentarios</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr th:each="reg : ${historial}">
                         <td th:text="${reg.idReserva}">1</td>
-                        <td th:text="${reg.usuario.serialIdentidad}">0123456789</td>
+                        <td th:if="${esAdmin}" th:text="${reg.usuario.serialIdentidad}">0123456789</td>
                         <td th:text="${reg.usuario.nombreCompleto}">Juan Pérez</td>
                         <td th:text="${reg.usuario.cargo}">ESTUDIANTE</td>
                         <td th:text="${reg.computador.sala.idSala}">SALA-1</td>
-                        <td th:text="'PC-' + ${reg.computador.numComputador}">PC-4</td>
-                        <td th:text="${reg.fecha}">2026-11-16</td>
+                        <td><strong th:text="'PC-' + ${reg.computador.numComputador}">PC-4</strong></td>
+                        <td th:text="${reg.fecha}">2026-12-04</td>
                         <td th:text="${reg.horaInicio}">08:15:00</td>
-                        <td th:text="${reg.horaFin != null ? reg.horaFin : '--:--'}">10:00:0
+                        <td th:text="${reg.horaFin != null ? reg.horaFin : '--:--'}">10:00:00</td>
+                        <td>
+                            <span class="badge-estado"
+                                  th:classappend="${reg.estadoReserva == 'En curso'} ? 'estado-activo' : 'estado-finalizado'"
+                                  th:text="${reg.estadoReserva}">En curso</span>
+                        </td>
+                        <td>
+                            <form class="comentario-form" th:action="@{/historial/{id}/comentario(id=${reg.idReserva})}" method="post">
+                                <input type="text" class="comentario-input" name="comentarios"
+                                       th:value="${reg.comentarios}" placeholder="Añadir comentario...">
+                                <button type="submit" class="btn-guardar-comentario">Guardar</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sin-registros" th:if="${historial == null or #lists.isEmpty(historial)}">
+            <p style="margin: 0; font-weight: 600; font-size: 16px;">No se encontraron registros en el historial</p>
+            <p style="margin: 5px 0 0 0; font-size: 14px;">Intenta cambiar los filtros de búsqueda o registra un nuevo ingreso.</p>
+        </div>
+    </div>
+
+</body>
+</html>
