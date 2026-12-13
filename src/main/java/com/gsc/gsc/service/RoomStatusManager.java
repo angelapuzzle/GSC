@@ -47,22 +47,37 @@ public class RoomStatusManager {
         return computadorRepository.findBySalaIdSalaOrderByNumComputadorAsc(idSala);
     }
 
-    public List<Computador> obtenerEquiposSinMantenimiento() {
-        return computadorRepository.findByDisponibilidadNotOrderBySalaIdSalaAscNumComputadorAsc(
-                DisponibilidadComputador.MANTENIMIENTO
-        );
-    }
-
-    public List<Computador> obtenerEquiposDeSalaActual(AppUser user) {
+    public List<Computador> obtenerEquiposDeSalaActualPorEstado(AppUser user, DisponibilidadComputador estado) {
         String idSala = salaRepository.findByResponsable(user)
                 .map(Sala::getIdSala)
                 .orElse("");
 
         if (idSala.isEmpty()) {
-            return obtenerEquiposSinMantenimiento();
+            return computadorRepository.findByDisponibilidadOrderBySalaIdSalaAscNumComputadorAsc(estado);
         }
-        return computadorRepository.findBySalaIdSalaAndDisponibilidadNotOrderByNumComputadorAsc(
-                idSala,
+        return computadorRepository.findBySalaIdSalaAndDisponibilidadOrderByNumComputadorAsc(idSala, estado);
+    }
+    
+    @Transactional
+    public void cambiarEstadoComputador(String idSala, Integer numComputador, DisponibilidadComputador nuevoEstado) {
+        Optional<Computador> pcOpt = computadorRepository.findById(new ComputadorId(idSala, numComputador));
+        if (pcOpt.isPresent()) {
+            Computador pc = pcOpt.get();
+            if (pc.getDisponibilidad() == DisponibilidadComputador.OCUPADO) {
+                Optional<ReservaComputador> reservaOpt = reservaComputadorRepository.findByComputadorAndHoraFinIsNull(pc);
+                if (reservaOpt.isPresent()) {
+                    ReservaComputador reserva = reservaOpt.get();
+                    reserva.setHoraFin(LocalTime.now());
+                    reservaComputadorRepository.save(reserva);
+                }
+            }
+            pc.setDisponibilidad(nuevoEstado);
+            computadorRepository.save(pc);
+        }
+    }
+
+    public List<Computador> obtenerEquiposSinMantenimiento() {
+        return computadorRepository.findByDisponibilidadNotOrderBySalaIdSalaAscNumComputadorAsc(
                 DisponibilidadComputador.MANTENIMIENTO
         );
     }
@@ -84,8 +99,12 @@ public class RoomStatusManager {
         int guionIndex = dto.getEquipoSeleccionado().indexOf("::SEP::");
         String idSala = dto.getEquipoSeleccionado().substring(0, guionIndex);
         Integer numComputador = Integer.parseInt(dto.getEquipoSeleccionado().substring(guionIndex + 7));
+        String documento = "";
+        if (dto.getDocumento() != null) {
+            documento = dto.getDocumento().replaceAll("\\s+", "").toUpperCase();
+        }
+        Optional<Usuario> usuarioOpt = usuarioRepository.findById(documento);
 
-        Optional<Usuario> usuarioOpt = usuarioRepository.findById(dto.getDocumento());
         Optional<Computador> pcOpt = computadorRepository.findById(new ComputadorId(idSala, numComputador));
 
         if (usuarioOpt.isEmpty() || pcOpt.isEmpty()) {
