@@ -82,12 +82,20 @@ Se puede revisar el coverage de código después de ejecutar las pruebas unitari
 
 ## Uso de IA
 
-Durante el desarrollo del proyecto se usó inteligencia artificial generativa (gemini) como herramienta de apoyo. Se empleó para generar el esquema de archivos inicial del proyecto (incluyendo el pom.xml) y, posteriormente, para investigar a fondo cómo implementar cada sección en spring boot, sin embargo, la mayoría del código fue escrito manualmente utilizando la IA para revisar la correcta sintaxis e implementación. Además, se utilizó ChatGPT como apoyo para analizar y depurar el módulo de historial de salas, revisar cambios en RoomHistoryService, RoomHistoryController y RoomHistoryGUI.html, y diseñar o ajustar pruebas de RoomHistoryServiceTest y RoomHistoryControllerTest. Gemini se utilizó para RoomBookingGUI, para ajustar RoomBookingController y verificar lógica para la capa de servicios. Las sugerencias se contrastaron con el código y se validaron mediante pruebas automatizadas.
+Durante el desarrollo del proyecto se usó inteligencia artificial generativa (gemini) como herramienta de apoyo. Se empleó para generar el esquema de archivos inicial del proyecto (incluyendo el pom.xml) y, posteriormente, para investigar a fondo cómo implementar cada sección en spring boot, sin embargo, la mayoría del código fue escrito manualmente utilizando la IA para revisar la correcta sintaxis e implementación. Además, se utilizó ChatGPT como apoyo para analizar y depurar el módulo de historial de salas, revisar cambios en RoomHistoryService, RoomHistoryController y RoomHistoryGUI.html, y diseñar o ajustar pruebas de RoomHistoryServiceTest y RoomHistoryControllerTest. Gemini se utilizó para RoomBookingGUI, para ajustar RoomBookingController y verificar lógica para la capa de servicios. Las sugerencias se contrastaron con el código y se validaron mediante pruebas automatizadas. Se hizo uso de Gemini para depurar,  optimizar y validar los cambios en los archivos HistoryViewerGUI e HistoryRegistry, además de crear las pruebas correspondientes para HistoryComputadorTest, UsuarioServiceTest, AppUserAuthServiceTest e HistoryRegistryServiceTest. Se utilizó Gemini como herramienta de apoyo para revisar la correcta sintaxis y para la revision y prevencion temprana de errores en los archivos de RoomStatusManager, RoomMonitoringGUI, UserRegistrationGUI y RoomStatusManagerTest, sin embargo cada sugerencia fue revisada y contrastada, con pruebas funcionales explorando los distintos escenarios antes de implementarla.
 
 ## Gatito Veterano de Guerra
 Este es Walter, es un gatito que sobrevivió a todo el proceso de creación de este proyecto hasta el día de hoy.
-🐈☕
+
+🐈☕ <- Walter
+
 Todos amamos a Walter.
+
+Darwin se demoró tanto actualizando el README que Walter consiguió un amigo
+
+🐈‍⬛❤️ <- Jesse
+
+También amamos a Darwin.
 
 ## Equipo de Desarrollo
 
